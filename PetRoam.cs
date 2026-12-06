@@ -13,8 +13,8 @@ using System.Reflection;
 [assembly: AssemblyTitle("PetRoam")]
 [assembly: AssemblyProduct("PetRoam")]
 [assembly: AssemblyDescription("Desktop companions with Nero and Balder")]
-[assembly: AssemblyVersion("0.1.4.0")]
-[assembly: AssemblyFileVersion("0.1.4.0")]
+[assembly: AssemblyVersion("0.1.5.0")]
+[assembly: AssemblyFileVersion("0.1.5.0")]
 
 // Each cat owns its decisions, animation clock and movement profile.
 class CatBehavior {
@@ -39,6 +39,8 @@ static class Native {
  [DllImport("user32.dll")] public static extern bool GetLastInputInfo(ref LastInput i);
  [DllImport("user32.dll")] public static extern bool RegisterHotKey(IntPtr h,int id,uint mod,uint key);
  [DllImport("user32.dll")] public static extern bool UnregisterHotKey(IntPtr h,int id);
+ [DllImport("user32.dll")] public static extern int GetWindowLong(IntPtr h,int index);
+ [DllImport("user32.dll")] public static extern int SetWindowLong(IntPtr h,int index,int value);
  [DllImport("user32.dll")] public static extern bool UpdateLayeredWindow(IntPtr h,IntPtr dst,ref Point p,ref Size s,IntPtr src,ref Point sp,int key,ref Blend b,int flags);
  [StructLayout(LayoutKind.Sequential,Pack=1)] public struct Blend { public byte op,flags,alpha,format; }
  [DllImport("user32.dll")] public static extern IntPtr GetDC(IntPtr h);
@@ -72,6 +74,16 @@ static class AtomicSettings {
 }
 
 class PetWindow:Form {
+ public bool Dragging; public float? ManualFloor; Point dragOffset; bool interactive;
+ public Action DragStarted,DragFinished;
+ public void AllowDrag(bool allow){if(interactive==allow)return;interactive=allow;int style=Native.GetWindowLong(Handle,-20);Native.SetWindowLong(Handle,-20,allow?style&~0x20:style|0x20);}
+ public void BeginDrag(Point pointer){Dragging=true;dragOffset=new Point(pointer.X-(int)X,pointer.Y-(int)Y);Capture=true;if(DragStarted!=null)DragStarted();}
+ public void DragTo(Point p){if(!Dragging)return;Rectangle area=Screen.FromPoint(p).WorkingArea;X=Math.Max(area.Left,Math.Min(area.Right-Width,p.X-dragOffset.X));Y=Math.Max(area.Top,Math.Min(area.Bottom-Height,p.Y-dragOffset.Y));ManualFloor=Y;Render();}
+ protected override void OnMouseDown(MouseEventArgs e){base.OnMouseDown(e);if(e.Button==MouseButtons.Left&&(Control.ModifierKeys&Keys.Shift)!=0)BeginDrag(Cursor.Position);}
+ protected override void OnMouseMove(MouseEventArgs e){base.OnMouseMove(e);DragTo(Cursor.Position);}
+ public void EndDrag(){if(!Dragging)return;Dragging=false;Capture=false;Trail.Clear();Behavior.MotionSpeed=0;if(DragFinished!=null)DragFinished();}
+ protected override void OnMouseUp(MouseEventArgs e){base.OnMouseUp(e);if(e.Button==MouseButtons.Left)EndDrag();}
+ protected override void OnMouseCaptureChanged(EventArgs e){base.OnMouseCaptureChanged(e);if(!Capture)EndDrag();}
  public string DisplayName;
  public float X,Y,Depth=1,TargetDepth=1; public int Row,Frame,NextBlink,BlinkStart=-1,CellWidth=192; public bool Balder,PairScene; public string Activity="";
  public readonly CatBehavior Behavior; public readonly Queue<PointF> Trail=new Queue<PointF>();
@@ -118,6 +130,7 @@ class Cats:ApplicationContext {
  ToolStripMenuItem playItem,laserItem,pauseItem,alwaysItem;ToolStripMenuItem[] choices,renameItems;
  string[] petNames={"Nero","Balder"};
  bool showSaveErrors=true;
+ int dragVisibleUntil;
  string settings=Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),"NeroDesktop","settings.txt");
  public Cats(){
   atlas=new Bitmap(Path.Combine(AppDomain.CurrentDomain.BaseDirectory,"assets","nero.png"));
@@ -126,6 +139,7 @@ class Cats:ApplicationContext {
   if(balderAtlas.Width!=1536 || balderAtlas.Height!=3328)throw new Exception("Balder-bildet har feil størrelse.");
   try {string[] s=File.ReadAllLines(settings);selected=Math.Max(0,Math.Min(2,int.Parse(s[0])));always=bool.Parse(s[1]);if(s.Length>2)sizeIndex=Math.Max(0,Math.Min(3,int.Parse(s[2])));petNames=PetNames.Read(s);}catch{}
   cats=new[]{new PetWindow(atlas,false,0),new PetWindow(balderAtlas,true,200)};
+  foreach(PetWindow pet in cats){pet.DragStarted=delegate{pair=0;pairNext=tick+1500;groomScene.Hide();};pet.DragFinished=delegate{dragVisibleUntil=tick+250;};}
   string[] metrics=File.ReadAllLines(Path.Combine(AppDomain.CurrentDomain.BaseDirectory,"assets","size.csv"));for(int i=0;i<cats.Length;i++)cats[i].MatchBodySize(metrics,i);
   groomAtlas=new Bitmap(Path.Combine(AppDomain.CurrentDomain.BaseDirectory,"assets","grooming.png"));
   groomScene=new PetWindow(groomAtlas,false,0);groomScene.CellWidth=384;groomScene.PairScene=true;
@@ -178,13 +192,19 @@ class Cats:ApplicationContext {
  void MoveToward(PetWindow cat,float tx,float ty,float speed){float dx=tx-cat.X,dy=ty-cat.Y;double distance=Math.Sqrt(dx*dx+dy*dy);float desired=speed*(float)Math.Min(1,distance/65);cat.Behavior.MotionSpeed+=(desired-cat.Behavior.MotionSpeed)*0.20f;if(distance>3){float step=(float)Math.Min(Math.Max(0.12f,cat.Behavior.MotionSpeed),distance);cat.X+=(float)(dx/distance*step);cat.Y+=(float)(dy/distance*step);cat.Row=dx>=0?1:2;cat.Frame=cat.Behavior.Frame(3,8);}else{cat.Behavior.MotionSpeed*=0.6f;cat.Row=0;cat.Frame=0;}}
  void Step(object sender,EventArgs e){
   tick++;UpdateTrayIcon();Native.LastInput input=new Native.LastInput();input.size=(uint)Marshal.SizeOf(input);bool idle=Native.GetLastInputInfo(ref input)&&unchecked((uint)Environment.TickCount-input.time)>=60000;
-  bool bothActive=!paused&&!play&&selected==2&&(always||idle);
+  bool dragging=Array.Exists(cats,delegate(PetWindow c){return c.Dragging;});
+  bool shift=(Control.ModifierKeys&Keys.Shift)!=0;
+  if(dragging)dragVisibleUntil=tick+250;
+  bool showPets=always||play||idle||shift||tick<dragVisibleUntil;
+  bool bothActive=!paused&&!play&&!dragging&&selected==2&&(always||idle);
   if(bothActive&&!bothWereActive)pairNext=tick+random.Next(1500,3000);bothWereActive=bothActive;
   if(pair!=0&&(tick>=pairUntil||!bothActive)){pair=0;pairNext=tick+random.Next(1500,4500);}
   if(bothActive&&pair==0&&tick>=pairNext){bool nearby=Math.Abs(cats[0].X-cats[1].X)<450&&Math.Abs(cats[0].Y-cats[1].Y)<250;if(nearby&&cats[0].Behavior.Awake&&cats[1].Behavior.Awake&&random.NextDouble()<0.6){pair=random.Next(1,3);pairLeader=random.Next(2);pairLag=random.Next(8,21);pairUntil=tick+random.Next(100,170);}else pairNext=tick+random.Next(500,1125);}
   for(int i=0;i<2;i++) {
-   PetWindow cat=cats[i];bool visible=!paused&&(always||play||idle)&&(selected==2||selected==i);
+   PetWindow cat=cats[i];cat.AllowDrag(shift||cat.Dragging);bool visible=!paused&&showPets&&(selected==2||selected==i);
+   if(cat.Dragging&&(!visible||(Control.MouseButtons&MouseButtons.Left)==0))cat.EndDrag();
    if(!visible){cat.Hide();continue;}if(!cat.Visible&&(pair!=1||!groomScene.Visible))cat.Show();
+   if(cat.Dragging){cat.Render();continue;}
    CatBehavior behavior=cat.Behavior;behavior.Tick();
    Rectangle w=Screen.FromPoint(new Point((int)cat.X+cat.Width/2,(int)cat.Y+cat.Height/2)).WorkingArea;
    if(sizeIndex==3){if(play){Rectangle pointerArea=Screen.FromPoint(Cursor.Position).WorkingArea;cat.TargetDepth=Math.Max(0,Math.Min(1,(Cursor.Position.Y-pointerArea.Top)/(float)Math.Max(1,pointerArea.Height)));}if(pair!=0)cat.TargetDepth=cats[0].TargetDepth;cat.Depth+=(cat.TargetDepth-cat.Depth)*0.018f;ResizePet(cat,DepthWidth(cat.Depth));}
@@ -193,7 +213,8 @@ class Cats:ApplicationContext {
     if(behavior.WatchesDuringPlay()){cat.Row=0;cat.Frame=0;cat.Activity="Ser på leken";behavior.MotionSpeed*=0.65f;}
     else{float dx=behavior.PlayTarget.X-cat.X,dy=behavior.PlayTarget.Y-cat.Y;if(dx*dx+dy*dy>144)MoveToward(cat,behavior.PlayTarget.X,behavior.PlayTarget.Y,behavior.RunSpeed);else{cat.Row=4;cat.Frame=behavior.Frame(4,5);}cat.Activity="Leker";}
    }else{
-    float floor=sizeIndex==3?w.Top+w.Height*(0.30f+0.70f*cat.Depth)-cat.Height:w.Bottom-cat.Height;
+    float floor=sizeIndex==3?w.Top+w.Height*(0.30f+0.70f*cat.Depth)-cat.Height:cat.ManualFloor??w.Bottom-cat.Height;
+    floor=Math.Max(w.Top,Math.Min(w.Bottom-cat.Height,floor));
     cat.Y+=(floor-cat.Y)*0.15f;
     bool changed=false;if(pair==0)changed=behavior.AdvanceActivity();else behavior.Until++;
     if(changed&&behavior.State==1){targets[i]=w.Left+(float)behavior.Random.NextDouble()*Math.Max(1,w.Width-cat.Width);if(sizeIndex==3)cat.TargetDepth=(float)behavior.Random.NextDouble();}
@@ -225,6 +246,7 @@ class Cats:ApplicationContext {
   string loadedSettings="settings: cat="+selected+";always="+always+";size="+sizeIndex;
   try {
    timer.Stop();always=true;selected=2;
+   PetWindow dragged=cats[0];Rectangle dragArea=Screen.PrimaryScreen.WorkingArea;dragged.X=dragArea.Left+20;dragged.Y=dragArea.Top+20;dragged.BeginDrag(new Point((int)dragged.X+10,(int)dragged.Y+10));dragged.DragTo(new Point(dragArea.Left+110,dragArea.Top+110));if(dragged.X!=dragArea.Left+100||dragged.Y!=dragArea.Top+100)throw new Exception("Dra-offset");dragged.DragTo(new Point(dragArea.Left,dragArea.Top));if(dragged.X!=dragArea.Left||dragged.Y!=dragArea.Top)throw new Exception("Dra utenfor skjermen");dragged.EndDrag();if(dragged.Dragging||dragged.ManualFloor!=dragArea.Top)throw new Exception("Dra-slipp");sizeIndex=1;dragged.Behavior.State=0;dragged.Behavior.Until=10000;Step(null,EventArgs.Empty);if(dragged.Y!=dragArea.Top)throw new Exception("Slippsted ble glemt");dragged.ManualFloor=null;
    CatBehavior first=new CatBehavior(1301),second=new CatBehavior(6793);int different=0;
    for(int step=0;step<15000;step++){first.Tick();second.Tick();first.AdvanceActivity();second.AdvanceActivity();if(first.State!=second.State)different++;}
    if(different<4000||Math.Abs(first.AnimationClock-second.AnimationClock)<100||first.WalkSpeed==second.WalkSpeed)throw new Exception("Kattene har ikke uavhengig rytme");

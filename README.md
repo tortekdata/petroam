@@ -8,12 +8,14 @@ Free, open-source desktop companions for Windows, Debian-based Linux and Arch Li
 
 Get a ready-made package from **[Releases](https://github.com/tortekdata/petroam/releases)**. Earlier versions were released under the cats' names. This is a preview release.
 
-* **Windows installer:** download `PetRoam-0.1.4-Setup.exe` and run the installation wizard. Installs for your user, includes Start menu shortcut and an uninstaller. Optional desktop shortcut. No administrator rights or automatic startup required. The installer upgrades earlier desktop-cat installations.
+* **Windows installer:** download `PetRoam-0.1.5-Setup.exe` and run the installation wizard. Installs for your user, includes Start menu shortcut and an uninstaller. Optional desktop shortcut. No administrator rights or automatic startup required. The installer upgrades earlier desktop-cat installations.
 * **Windows portable:** extract `PetRoam-Windows-portable.zip` and start `PetRoam.exe`. Keep `assets` beside it. Uses the .NET Framework included in Windows 10/11. The preview installer is not code-signed.
-* **Debian / Ubuntu / Mint:** download `petroam_0.1.4_all.deb`, open it with your software installer, or run `sudo apt install ./petroam_0.1.4_all.deb`. APT installs Python/Qt dependencies and replaces the old `nero-og-balder` package automatically. Launch **PetRoam** from the application menu. Remove with `sudo apt remove petroam`.
-* **Arch Linux:** download `petroam-0.1.4-1-any.pkg.tar.zst` and install with `sudo pacman -U ./petroam-0.1.4-1-any.pkg.tar.zst`. Pacman resolves the runtime dependencies. Launch **PetRoam** from the application menu or run `petroam`. Remove with `sudo pacman -R petroam`. This is a downloadable package, not an AUR or official-repository listing.
+* **Debian / Ubuntu / Mint:** download `petroam_0.1.5_all.deb`, open it with your software installer, or run `sudo apt install ./petroam_0.1.5_all.deb`. APT installs Python/Qt dependencies and replaces the old `nero-og-balder` package automatically. Launch **PetRoam** from the application menu. Remove with `sudo apt remove petroam`.
+* **Arch Linux:** download `petroam-0.1.5-1-any.pkg.tar.zst` and install with `sudo pacman -U ./petroam-0.1.5-1-any.pkg.tar.zst`. Pacman resolves the runtime dependencies. Launch **PetRoam** from the application menu or run `petroam`. Remove with `sudo pacman -R petroam`. This is a downloadable package, not an AUR or official-repository listing.
 
 ## Controls
+
+Hold **Shift** and drag a cat with the **left mouse button** to move it. Shift also temporarily reveals the selected cats. Release the mouse button to drop it; in 2D it keeps its new height while roaming. In adaptive 3D mode it gradually returns to its depth plane. Positions last for the current session. Regular clicks pass through the cats when Shift is released. On Linux this interaction requires X11.
 
 Right-click the cat icon near the clock to select Nero, Balder, or both; choose small, medium, large or adaptive depth; start play; pause; or quit. **Ctrl+Alt+N** toggles pointer play. Double-clicking the tray icon also toggles play.
 
@@ -37,8 +39,8 @@ Linux draws a red laser dot alongside the pointer; Windows temporarily replaces 
 
 * Windows: C# / Windows Forms, in `PetRoam.cs`. Run `./build.ps1` from PowerShell; uses the compiler included with .NET Framework. `PetRoam.exe --self-test` writes `test-result.txt` and exits.
 * Windows installer: [Inno Setup](https://jrsoftware.org/isinfo.php); compile `packaging/windows.iss` after building the app.
-* Linux: `sudo apt install python3-pyqt5 libx11-6 libxss1`; run `python3 linux/petroam.py`. Build `.deb` with `python3 packaging/build_deb.py 0.1.4`. Test in an X11 session with `--smoke-test`.
-* Arch: run `python3 packaging/build_arch.py` to prepare `dist/arch-build/PKGBUILD` and a checksummed local source archive, then run `makepkg -si` in that directory on Arch as a regular user. The release also includes `petroam-0.1.4-1.src.tar.gz` with the recipe and complete sources. Extract it and run `makepkg -si` to rebuild. No private source images are included.
+* Linux: `sudo apt install python3-pyqt5 libx11-6 libxss1`; run `python3 linux/petroam.py`. Build `.deb` with `python3 packaging/build_deb.py 0.1.5`. Test in an X11 session with `--smoke-test`.
+* Arch: run `python3 packaging/build_arch.py` to prepare `dist/arch-build/PKGBUILD` and a checksummed local source archive, then run `makepkg -si` in that directory on Arch as a regular user. The release also includes `petroam-0.1.5-1.src.tar.gz` with the recipe and complete sources. Extract it and run `makepkg -si` to rebuild. No private source images are included.
 * GitHub Actions builds Windows, Debian and native Arch packages and runs rendering/behavior smoke tests. Tags named `v*` publish packages and SHA-256 checksums after all platform jobs pass. Arch builds use `makepkg` as an unprivileged user, then test installation, startup and removal with pacman inside an Arch container.
 
 The individual PNGs are sprite atlases with 192×208 cells, 8 columns and 16 rows. Rows 0–10 contain the original actions; rows 11–13 add loaf, reclining and curled sleeping; rows 14–15 add head/ear washing and body licking. `size.csv` measures the occupied bounds of each animation row, so both renderers can match the cats' body heights without stretching them. Re-run `measure-size.ps1` after changing an atlas, and run the artwork checks. `grooming.png` has 384×208 cells with eight shared poses where the cats lick each other's heads. Generated artwork uses photo references; original private photos/videos are not included. The bundled generation brief is in `balder-artwork.txt`.

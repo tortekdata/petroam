@@ -1,17 +1,18 @@
-PetRoam v0.1.4 — Arch Linux packages and your own pet names.
+PetRoam v0.1.5 — Move pets with Shift + drag.
 
-Rename each pet independently from the tray menu. Names persist across restarts
-and appear in menu choices, labels and the version tooltip. Artwork and behavior
-identities remain unchanged. Older settings retain the default names. Long names
-are safely abbreviated where necessary. Failed saves keep the previous name and
-settings file intact and show a short error instead of silently losing data.
+Hold Shift and drag a cat with the left mouse button. Cats stop moving during
+the drag and keep their drop height in 2D. Adaptive 3D returns smoothly to the
+depth plane. Shift temporarily reveals selected pets; ordinary clicks pass
+through them after Shift is released. Positions last for the current session.
+On Linux, dragging requires X11. Includes regression checks for grab offsets,
+screen bounds, release, and retained drop height.
 
 Downloads:
-- Windows installer: `PetRoam-0.1.4-Setup.exe`
+- Windows installer: `PetRoam-0.1.5-Setup.exe`
 - Windows without installation: `PetRoam-Windows-portable.zip`
-- Debian/Ubuntu/Mint: `petroam_0.1.4_all.deb`
-- Arch Linux: `petroam-0.1.4-1-any.pkg.tar.zst`
-- Arch source package / PKGBUILD: `petroam-0.1.4-1.src.tar.gz`
+- Debian/Ubuntu/Mint: `petroam_0.1.5_all.deb`
+- Arch Linux: `petroam-0.1.5-1-any.pkg.tar.zst`
+- Arch source package / PKGBUILD: `petroam-0.1.5-1.src.tar.gz`
 - Checksums: `SHA256SUMS.txt`
 
 The app, shortcuts, packages and GitHub project now use the name PetRoam.
@@ -20,7 +21,7 @@ Debian package replaces the earlier `nero-og-balder` package.
 
 Arch packages are built with makepkg as a regular user, then installed and
 smoke-tested in an Arch container before publication. Install the downloaded
-package with `sudo pacman -U ./petroam-0.1.4-1-any.pkg.tar.zst`. AUR publication
+package with `sudo pacman -U ./petroam-0.1.5-1-any.pkg.tar.zst`. AUR publication
 is not configured. X11 and a tray host are needed for full Linux functionality.
 
 The README and About dialog state the no-warranty and liability disclaimer

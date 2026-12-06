@@ -166,6 +166,9 @@ class Pet(QWidget):
         self.pose_rects=None
         self.behavior=CatBehavior()
         self.trail=[]
+        self.dragging=False;self.interactive=False;self.manual_floor=None
+        self.drag_started=lambda:None
+        self.drag_finished=lambda:None
         self.drawn_row=None;self.drawn_frame=0;self.fade=1.0
         self.row = self.frame = 0
         self.depth = self.target_depth = 1.0
@@ -176,6 +179,37 @@ class Pet(QWidget):
 
     def resize_pet(self, width):
         self.resize(width, round(width * 208 / 192) + 18)
+
+    def allow_drag(self,allow):
+        if self.interactive==allow:return
+        self.interactive=allow
+        visible=self.isVisible()
+        self.setWindowFlag(Qt.WindowTransparentForInput,not allow)
+        if visible:self.show()
+
+    def mousePressEvent(self,event):
+        if event.button()!=Qt.LeftButton or not event.modifiers()&Qt.ShiftModifier:return
+        self.dragging=True
+        self.drag_offset=event.globalPos()-QPoint(round(self.xpos),round(self.ypos))
+        self.drag_started()
+        event.accept()
+
+    def mouseMoveEvent(self,event):
+        if not self.dragging:return
+        point=event.globalPos()
+        area=(QApplication.screenAt(point) or QApplication.primaryScreen()).availableGeometry()
+        self.xpos=max(area.left(),min(area.right()-self.width()+1,point.x()-self.drag_offset.x()))
+        self.ypos=max(area.top(),min(area.bottom()-self.height()+1,point.y()-self.drag_offset.y()))
+        self.manual_floor=self.ypos
+        self.move(round(self.xpos),round(self.ypos))
+
+    def end_drag(self):
+        if not self.dragging:return
+        self.dragging=False;self.trail=[];self.behavior.motion_speed=0
+        self.drag_finished()
+
+    def mouseReleaseEvent(self,event):
+        if event.button()==Qt.LeftButton:self.end_drag()
 
     def draw_pose(self,p,row,frame):
         if self.pose_rects:
@@ -259,6 +293,10 @@ class Companions:
         self.icons = [QIcon(p.atlas.copy(48, 45 if i else 62, 96 if i else 80, 96 if i else 80)) for i,p in enumerate(self.pets)]
         self.groom=Pet('Nero og Balder',QPixmap(str(ASSETS/'grooming.png')),0)
         self.groom.cell_width=384
+        self.drag_visible_until=0
+        for pet in self.pets:
+            pet.drag_started=self.start_drag
+            pet.drag_finished=self.finish_drag
         if self.groom.atlas.isNull():raise RuntimeError('Missing grooming atlas')
         self.laser = Laser()
         self.menu = QMenu()
@@ -341,11 +379,19 @@ class Companions:
     def toggle(self):
         self.play=not self.play; self.paused=False; self.play_action.setChecked(self.play)
 
+    def start_drag(self):
+        self.pair=0;self.pair_next=self.tick+1500;self.groom.hide()
+
+    def finish_drag(self):self.drag_visible_until=self.tick+250
+
     def step(self):
         self.tick += 1
         if self.x11.hotkey(): self.toggle()
         point = self.x11.pointer()
-        visible = not self.paused and (self.always or self.play or self.x11.idle() >= 60000)
+        shift=bool(QApplication.queryKeyboardModifiers()&Qt.ShiftModifier)
+        dragging=any(p.dragging for p in self.pets)
+        if dragging:self.drag_visible_until=self.tick+250
+        visible = not self.paused and (self.always or self.play or shift or self.tick<self.drag_visible_until or self.x11.idle() >= 60000)
         index=(self.tick//100)%2 if self.selected==2 else self.selected
         if self.shown_icon!=(self.selected,index):
             self.tray.setIcon(self.icons[index])
@@ -353,7 +399,7 @@ class Companions:
             self.shown_icon=(self.selected,index)
         self.laser.setVisible(visible and self.play and self.laser_enabled)
         if self.laser.isVisible(): self.laser.move(point.x()-8, point.y()-8)
-        both_active=visible and self.selected==2 and not self.play
+        both_active=visible and self.selected==2 and not self.play and not dragging
         if both_active and not self.both_were_active:self.pair_next=self.tick+random.randrange(1500,3000)
         self.both_were_active=both_active
         if self.pair and (self.tick>=self.pair_until or not both_active):
@@ -367,9 +413,12 @@ class Companions:
                 self.pair_until=self.tick+random.randrange(100,170)
             else:self.pair_next=self.tick+random.randrange(500,1125)
         for i, pet in enumerate(self.pets):
+            pet.allow_drag(shift or pet.dragging)
             enabled=visible and self.selected in (i,2)
+            if pet.dragging and (not enabled or not QApplication.mouseButtons()&Qt.LeftButton):pet.end_drag()
             pet.setVisible(enabled and not (self.pair==1 and self.groom.isVisible()))
             if not enabled: continue
+            if pet.dragging:continue
             behavior=pet.behavior;behavior.advance()
             screen=QApplication.screenAt(point if self.play else QPoint(round(pet.xpos),round(pet.ypos))) or QApplication.primaryScreen()
             area=screen.availableGeometry()
@@ -398,6 +447,7 @@ class Companions:
                     elif self.size==3:pet.target_depth=pet.depth
                 state=behavior.effective_state
                 floor=area.top()+area.height()*(0.3+0.7*pet.depth)-pet.height() if self.size==3 else area.bottom()-pet.height()
+                if self.size!=3 and pet.manual_floor is not None:floor=max(area.top(),min(area.bottom()-pet.height(),pet.manual_floor))
                 pet.ypos+=(floor-pet.ypos)*0.15
                 if self.pair:
                     lead=self.pets[self.pair_leader]
@@ -450,7 +500,7 @@ class Companions:
 
 
 def main():
-    app=QApplication(sys.argv);app.setApplicationName('PetRoam');app.setApplicationVersion('0.1.4');app.setQuitOnLastWindowClosed(False)
+    app=QApplication(sys.argv);app.setApplicationName('PetRoam');app.setApplicationVersion('0.1.5');app.setQuitOnLastWindowClosed(False)
     smoke='--smoke-test' in sys.argv
     lock=QLockFile(str(Path(os.environ.get('XDG_RUNTIME_DIR','/tmp'))/('nero-balder-'+str(os.getuid())+'.lock')))
     if not lock.tryLock(0):
@@ -461,6 +511,25 @@ def main():
         blocked=subprocess.run([sys.executable,str(Path(__file__).resolve()),'--smoke-test'],capture_output=True,text=True,timeout=10)
         assert blocked.returncode==2 and 'instance lock' in blocked.stderr,'occupied lock produced a false test pass'
         cats.always=True;cats.selected=2
+        from PyQt5.QtCore import QEvent, QPointF
+        from PyQt5.QtGui import QMouseEvent
+        pet=cats.pets[0];area=QApplication.primaryScreen().availableGeometry()
+        pet.xpos=area.left()+20;pet.ypos=area.top()+20
+        origin=QPointF(pet.xpos+10,pet.ypos+10)
+        pet.mousePressEvent(QMouseEvent(QEvent.MouseButtonPress,QPointF(10,10),origin,Qt.LeftButton,Qt.LeftButton,Qt.NoModifier))
+        assert not pet.dragging,'regular click started a drag'
+        pet.allow_drag(True)
+        pet.mousePressEvent(QMouseEvent(QEvent.MouseButtonPress,QPointF(10,10),origin,Qt.LeftButton,Qt.LeftButton,Qt.ShiftModifier))
+        assert pet.dragging
+        pet.mouseMoveEvent(QMouseEvent(QEvent.MouseMove,QPointF(10,10),QPointF(area.left()+110,area.top()+110),Qt.NoButton,Qt.LeftButton,Qt.ShiftModifier))
+        assert (pet.xpos,pet.ypos)==(area.left()+100,area.top()+100),'drag offset changed'
+        pet.mouseMoveEvent(QMouseEvent(QEvent.MouseMove,QPointF(0,0),QPointF(area.left(),area.top()),Qt.NoButton,Qt.LeftButton,Qt.ShiftModifier))
+        assert (pet.xpos,pet.ypos)==(area.left(),area.top()),'drag escaped screen'
+        pet.mouseReleaseEvent(QMouseEvent(QEvent.MouseButtonRelease,QPointF(0,0),QPointF(area.left(),area.top()),Qt.LeftButton,Qt.NoButton,Qt.NoModifier))
+        assert not pet.dragging and pet.manual_floor==area.top()
+        cats.size=1;pet.behavior.state=0;pet.behavior.until=10000;cats.step()
+        assert pet.ypos==area.top(),'drop height was lost'
+        pet.manual_floor=None;pet.allow_drag(False)
         for size in range(4):
             cats.size=size
             for _ in range(100):cats.step()
