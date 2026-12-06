@@ -16,6 +16,10 @@ from PyQt5.QtWidgets import QApplication, QWidget, QSystemTrayIcon, QMenu, QActi
 ROOT = Path(__file__).resolve().parent.parent
 ASSETS = ROOT / 'assets'
 COUNTS = [6, 8, 8, 4, 5, 8, 6, 6, 6, 8, 8, 4, 4, 4, 4, 4]
+SAVER_DELAYS=(1,5,10,15,30)
+
+def saver_minutes(value):
+    return value if type(value) is int and value in SAVER_DELAYS else 1
 
 def clean_name(value,fallback):
     if not isinstance(value,str):return fallback
@@ -278,6 +282,7 @@ class Companions:
         self.selected, self.size, self.always = 0, 1, False
         self.names=['Nero','Balder']
         self.screensaver=False;self.saver_windows=[]
+        self.saver_minutes=1;self.saver_preview=False;self.preview_arm_tick=0;self.preview_idle=0
         self.room=QPixmap(str(ASSETS/'room-living.png'))
         if self.room.isNull():raise RuntimeError('Missing living-room backdrop')
         if not smoke or config_path is not None:
@@ -287,6 +292,7 @@ class Companions:
                 self.size = max(0, min(3, int(data['size'])))
                 self.always = bool(data['always'])
                 self.screensaver=data.get('screensaver',False) is True
+                self.saver_minutes=saver_minutes(data.get('saver_minutes'))
                 names=data.get('names',[])
                 if isinstance(names,list):
                     self.names=[clean_name(names[i] if len(names)>i else None,self.names[i]) for i in range(2)]
@@ -341,12 +347,22 @@ class Companions:
         self.play_action.setCheckable(True)
         self.check('Laserprikk ved musepekeren', False, lambda value: setattr(self,'laser_enabled',value))
         self.check('Vis også mens jeg bruker PC-en', self.always, self.set_always)
-        self.saver_action=self.menu.addAction('Skjermsparer etter inaktivitet')
+        saver_menu=self.menu.addMenu('Skjermsparer')
+        self.saver_action=saver_menu.addAction('Aktivert')
         self.saver_action.setCheckable(True);self.saver_action.setChecked(self.screensaver)
         self.saver_action.setEnabled(bool(self.x11.display))
         self.saver_action.setToolTip('Krever X11 for å oppdage inaktivitet og avslutte ved aktivitet.')
         self.saver_action.triggered.connect(self.set_screensaver)
-        self.check('Pause / skjul kattene', False, self.pause)
+        saver_menu.setEnabled(bool(self.x11.display))
+        delay_menu=saver_menu.addMenu('Start etter');delay_group=QActionGroup(delay_menu)
+        self.saver_delay_actions=[]
+        for minutes in SAVER_DELAYS:
+            action=delay_menu.addAction(str(minutes)+' min');action.setCheckable(True)
+            action.setChecked(minutes==self.saver_minutes);delay_group.addAction(action)
+            action.triggered.connect(lambda checked,n=minutes:self.set_saver_minutes(n))
+            self.saver_delay_actions.append(action)
+        saver_menu.addAction('Forhåndsvis',self.preview_saver)
+        self.pause_action=self.check('Pause / skjul kattene', False, self.pause)
         self.menu.addSeparator()
         self.menu.addAction('Om PetRoam',lambda:QMessageBox.information(None,'PetRoam','PetRoam v'+app.applicationVersion()+'\n\nProgramvaren leveres som den er, uten garanti, og brukes på eget ansvar. Opphavspersoner og bidragsytere fraskriver seg ansvar i den grad gjeldende lov tillater det. Se LICENSE for MIT-vilkårene.'))
         self.menu.addAction('Avslutt', app.quit)
@@ -365,10 +381,11 @@ class Companions:
 
     def check(self, title, value, callback):
         a = self.menu.addAction(title); a.setCheckable(True); a.setChecked(value); a.toggled.connect(callback)
+        return a
 
     def save(self,names=None):
         try:
-            atomic_save(self.config,dict(cat=self.selected,size=self.size,always=self.always,names=self.names if names is None else names,screensaver=self.screensaver))
+            atomic_save(self.config,dict(cat=self.selected,size=self.size,always=self.always,names=self.names if names is None else names,screensaver=self.screensaver,saver_minutes=self.saver_minutes))
             self.last_save_error=None;return True
         except OSError as error:
             self.last_save_error=str(error)
@@ -411,7 +428,26 @@ class Companions:
         previous=self.screensaver;self.screensaver=value
         if not self.save():self.screensaver=previous
         self.saver_action.setChecked(self.screensaver)
+        self.saver_preview=False
         self.update_screensaver(False)
+
+    def set_saver_minutes(self,minutes):
+        previous=self.saver_minutes;self.saver_minutes=saver_minutes(minutes)
+        if not self.save():self.saver_minutes=previous
+        for action,value in zip(self.saver_delay_actions,SAVER_DELAYS):action.setChecked(value==self.saver_minutes)
+
+    def preview_saver(self):
+        self.paused=self.play=False;self.play_action.setChecked(False)
+        self.pause_action.setChecked(False)
+        self.saver_preview=True;self.preview_arm_tick=self.tick+10
+
+    def saver_active(self,idle_ms,dragging):
+        if self.saver_preview:
+            if self.tick<=self.preview_arm_tick:self.preview_idle=idle_ms
+            elif idle_ms<self.preview_idle:self.saver_preview=False
+            else:self.preview_idle=idle_ms
+        if self.paused or self.play or dragging:self.saver_preview=False
+        return bool(self.x11.display) and not self.paused and not self.play and not dragging and (self.saver_preview or (self.screensaver and idle_ms>=self.saver_minutes*60000))
 
     def update_screensaver(self,active):
         bounds=[s.geometry() for s in QApplication.screens()]
@@ -430,10 +466,10 @@ class Companions:
         point = self.x11.pointer()
         shift=bool(QApplication.queryKeyboardModifiers()&Qt.ShiftModifier)
         dragging=any(p.dragging for p in self.pets)
-        idle=self.x11.idle()>=60000
-        self.update_screensaver(self.screensaver and bool(self.x11.display) and idle and not self.paused and not self.play and not dragging)
+        idle_ms=self.x11.idle();idle=idle_ms>=60000
+        self.update_screensaver(self.saver_active(idle_ms,dragging))
         if dragging:self.drag_visible_until=self.tick+250
-        visible = not self.paused and (self.always or self.play or shift or self.tick<self.drag_visible_until or idle)
+        visible = not self.paused and (self.always or self.play or self.saver_preview or shift or self.tick<self.drag_visible_until or idle)
         index=(self.tick//100)%2 if self.selected==2 else self.selected
         if self.shown_icon!=(self.selected,index):
             self.tray.setIcon(self.icons[index])
@@ -543,7 +579,7 @@ class Companions:
 
 
 def main():
-    app=QApplication(sys.argv);app.setApplicationName('PetRoam');app.setApplicationVersion('0.1.5');app.setQuitOnLastWindowClosed(False)
+    app=QApplication(sys.argv);app.setApplicationName('PetRoam');app.setApplicationVersion('0.1.6');app.setQuitOnLastWindowClosed(False)
     smoke='--smoke-test' in sys.argv
     lock=QLockFile(str(Path(os.environ.get('XDG_RUNTIME_DIR','/tmp'))/('nero-balder-'+str(os.getuid())+'.lock')))
     if not lock.tryLock(0):
@@ -563,13 +599,25 @@ def main():
             cats.x11.idle=lambda:60001
             cats.step();assert not cats.saver_windows,'screensaver enabled by default'
             cats.screensaver=True;cats.step();assert cats.saver_windows,'idle did not open room'
+            cats.saver_minutes=5;cats.x11.idle=lambda:299999
+            cats.step();assert not cats.saver_windows,'screensaver started before selected delay'
+            cats.x11.idle=lambda:300000
+            cats.step();assert cats.saver_windows,'selected delay did not open room'
             cats.x11.idle=lambda:0
             cats.step();assert not cats.saver_windows,'activity did not dismiss room'
+            cats.screensaver=False;cats.preview_saver();cats.step()
+            assert cats.saver_windows,'preview did not open room while disabled'
+            cats.tick=cats.preview_arm_tick+1;cats.x11.idle=lambda:1000;cats.step()
+            assert cats.saver_windows
+            cats.x11.idle=lambda:0;cats.step()
+            assert not cats.saver_windows and not cats.saver_preview,'input did not dismiss preview'
+            assert not cats.screensaver and cats.saver_minutes==5,'preview changed saved choices'
+            cats.screensaver=True;cats.saver_minutes=1
             cats.x11.idle=lambda:60001
             cats.play=True;cats.step();assert not cats.saver_windows,'play opened screensaver'
             cats.play=False;cats.paused=True;cats.step();assert not cats.saver_windows,'pause opened screensaver'
         finally:
-            cats.x11.idle=actual_idle;cats.screensaver=False;cats.play=False;cats.paused=False
+            cats.x11.idle=actual_idle;cats.screensaver=False;cats.saver_minutes=1;cats.saver_preview=False;cats.play=False;cats.paused=False
         from PyQt5.QtCore import QEvent, QPointF
         from PyQt5.QtGui import QMouseEvent
         pet=cats.pets[0];area=QApplication.primaryScreen().availableGeometry()
@@ -608,6 +656,7 @@ def main():
             config.write_text(json.dumps(dict(cat=2,size=1,always=True)))
             renamed=Companions(app,True,config)
             renamed.set_screensaver(True)
+            renamed.set_saver_minutes(15)
             assert renamed.names==['Nero','Balder'],'legacy settings lost default names'
             identities=[pet.atlas.cacheKey() for pet in renamed.pets]
             renamed.set_name(0,'  Sølve  ');renamed.set_name(1,'Luna')
@@ -627,6 +676,7 @@ def main():
             renamed.close()
             reloaded=Companions(app,True,config)
             assert reloaded.screensaver,'screensaver setting did not survive restart'
+            assert reloaded.saver_minutes==15,'screensaver delay did not survive restart'
             assert reloaded.names==['Sølve','Luna'],'names did not survive restart'
             assert (reloaded.selected,reloaded.size)==(2,1),'rename changed other preferences'
             reloaded.close()

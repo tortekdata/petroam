@@ -61,7 +61,12 @@ Foreløpig er bare Nero og Balder med. Andre kjæledyr er planlagt for senere.
 Hold Shift og dra med venstre museknapp for å flytte en katt. I 2D beholder den
 høyden du slipper den på. Plasseringen gjelder denne økten.
 
-Skjermsparer etter inaktivitet kan slås på i menyen. Etter ett minutt uten
+Skjermsparer-menyen har Aktivert, Start etter (1, 5, 10, 15 eller 30 minutter),
+og Forhåndsvis. Valgene lagres. Etter valgt ventetid uten
 aktivitet vises en stue med sofa, kattetre og katteleker bak kattene.
 Mus eller tastatur lukker stuen. Valget lagres og er avslått som standard.
 Dette låser ikke PC-en. Flere stuer/bakgrunner er planlagt senere.
+
+Forhåndsvis åpner stuen med en gang, også når automatisk skjermsparer er av.
+Etter at menyen er lukket avslutter mus eller tastatur forhåndsvisningen.
+Samme stue vises på hver skjerm; bakgrunnen er ikke panoramisk.

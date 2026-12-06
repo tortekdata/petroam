@@ -1,24 +1,19 @@
-PetRoam v0.1.5 — Shift + drag and a living-room screensaver.
+PetRoam v0.1.6 — Screensaver controls and preview.
 
-Hold Shift and drag a cat with the left mouse button. Cats stop moving during
-the drag and keep their drop height in 2D. Adaptive 3D returns smoothly to the
-depth plane. Shift temporarily reveals selected pets; ordinary clicks pass
-through them after Shift is released. Positions last for the current session.
-On Linux, dragging requires X11. Includes regression checks for grab offsets,
-screen bounds, release, and retained drop height.
-
-Optional living-room screensaver after one minute of inactivity, with a sofa,
-cat tree and cat toys. Activity dismisses the room; the option is saved and off
-by default. All monitors are covered. The room artwork is included under MIT.
-This is scenery, with floor roaming; furniture interactions and choosing other
-rooms/backgrounds are planned for later. Linux screensaver support requires X11.
+The tray menu now has a dedicated Skjermsparer submenu with Aktivert, Start etter
+(1, 5, 10, 15 or 30 minutes), and Forhåndsvis. Enabled state and delay persist.
+Existing settings retain the one-minute delay. Preview works with automatic
+startup disabled, does not change saved choices, and dismisses on new input
+after a short menu-close grace period. The same room repeats on each monitor.
+Linux support requires X11. Includes delay boundary, preview input, and settings
+reload regression tests.
 
 Downloads:
-- Windows installer: `PetRoam-0.1.5-Setup.exe`
+- Windows installer: `PetRoam-0.1.6-Setup.exe`
 - Windows without installation: `PetRoam-Windows-portable.zip`
-- Debian/Ubuntu/Mint: `petroam_0.1.5_all.deb`
-- Arch Linux: `petroam-0.1.5-1-any.pkg.tar.zst`
-- Arch source package / PKGBUILD: `petroam-0.1.5-1.src.tar.gz`
+- Debian/Ubuntu/Mint: `petroam_0.1.6_all.deb`
+- Arch Linux: `petroam-0.1.6-1-any.pkg.tar.zst`
+- Arch source package / PKGBUILD: `petroam-0.1.6-1.src.tar.gz`
 - Checksums: `SHA256SUMS.txt`
 
 The app, shortcuts, packages and GitHub project now use the name PetRoam.
@@ -27,7 +22,7 @@ Debian package replaces the earlier `nero-og-balder` package.
 
 Arch packages are built with makepkg as a regular user, then installed and
 smoke-tested in an Arch container before publication. Install the downloaded
-package with `sudo pacman -U ./petroam-0.1.5-1-any.pkg.tar.zst`. AUR publication
+package with `sudo pacman -U ./petroam-0.1.6-1-any.pkg.tar.zst`. AUR publication
 is not configured. X11 and a tray host are needed for full Linux functionality.
 
 The README and About dialog state the no-warranty and liability disclaimer
