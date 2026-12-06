@@ -42,12 +42,12 @@ class CatBehavior:
         if self.settle:self.settle-=1
         if self.clock<self.until:return False
         previous=self.state;self.state=self.random.randrange(6)
-        self.settle=12 if previous==1 and self.state!=1 else 10 if previous>=3 and self.state==1 else 0
+        self.settle=18 if previous==1 and self.state!=1 else 10 if previous>=3 and self.state==1 else 0
         self.until=self.clock+self.duration(self.state)+self.settle
         return True
 
     @property
-    def effective_state(self):return (1 if self.settle>6 and self.state!=1 else 0) if self.settle else self.state
+    def effective_state(self):return (1 if self.settle>10 and self.state!=1 else 0) if self.settle else self.state
 
     def watches(self):
         if self.clock>=self.next_pause:
@@ -343,7 +343,7 @@ class Companions:
                     self.move_toward(pet,tx,floor,behavior.walk_speed if self.pair==1 else behavior.run_speed*0.65)
                     if self.pair==1 and abs(pet.xpos-tx)<12:pet.row=7 if i==(self.tick//75)%2 else 0;pet.frame=behavior.frame(5,6) if pet.row==7 else 0
                 elif state==1 and (abs(pet.target-pet.xpos)>3 or abs(pet.target_depth-pet.depth)>0.025):
-                    coast=(behavior.settle-6)/6 if behavior.settle>6 else 1
+                    coast=(behavior.settle-10)/8 if behavior.settle>10 else 1
                     self.move_toward(pet,pet.target,floor,behavior.walk_speed*coast)
                 elif state in (2,3,4,5):
                     pet.row={2:7,3:13,4:11,5:12}[state];pet.frame=behavior.frame(12 if state>=3 else 5,COUNTS[pet.row])

@@ -17,10 +17,10 @@ class CatBehavior {
  public CatBehavior(int seed){Random=new Random(seed);WalkSpeed=1.25f+(float)Random.NextDouble()*1.45f;RunSpeed=5+(float)Random.NextDouble()*4;animationRate=0.80+Random.NextDouble()*0.40;AnimationClock=Random.Next(200);State=Random.Next(6);Until=Duration(State);NextPause=Random.Next(125,350);}
  int Duration(int state){return state==3?Random.Next(1000,3000):state==4?Random.Next(500,1500):state==5?Random.Next(400,1200):state==1?Random.Next(80,260):Random.Next(150,450);}
  public int Frame(int duration,int count){return ((int)AnimationClock/duration)%count;}
- public int EffectiveState {get{return Settle>0?(Settle>6&&State!=1?1:0):State;}}
+ public int EffectiveState {get{return Settle>0?(Settle>10&&State!=1?1:0):State;}}
  public bool Awake {get{return State!=3&&Settle==0;}}
  public void Tick(){Clock++;AnimationClock+=animationRate;}
- public bool AdvanceActivity(){if(Settle>0)Settle--;if(Clock<Until)return false;int previous=State;State=Random.Next(6);Settle=previous==1&&State!=1?12:previous>=3&&State==1?10:0;Until=Clock+Duration(State)+Settle;return true;}
+ public bool AdvanceActivity(){if(Settle>0)Settle--;if(Clock<Until)return false;int previous=State;State=Random.Next(6);Settle=previous==1&&State!=1?18:previous>=3&&State==1?10:0;Until=Clock+Duration(State)+Settle;return true;}
  public bool WatchesDuringPlay(){if(Clock>=NextPause){PauseUntil=Clock+Random.Next(12,45);NextPause=Clock+Random.Next(150,450);}return Clock<PauseUntil;}
 }
 
@@ -171,7 +171,7 @@ class Cats:ApplicationContext {
     bool changed=false;if(pair==0)changed=behavior.AdvanceActivity();else behavior.Until++;
     if(changed&&behavior.State==1){targets[i]=w.Left+(float)behavior.Random.NextDouble()*Math.Max(1,w.Width-cat.Width);if(sizeIndex==3)cat.TargetDepth=(float)behavior.Random.NextDouble();}
     else if(changed&&sizeIndex==3)cat.TargetDepth=cat.Depth;
-    int state=behavior.EffectiveState;if((state==1 && Math.Abs(targets[i]-cat.X)>3)||(state==1&&sizeIndex==3&&Math.Abs(cat.TargetDepth-cat.Depth)>0.025f)){float coast=behavior.Settle>6?(behavior.Settle-6)/6f:1;MoveToward(cat,targets[i],floor,behavior.WalkSpeed*coast);cat.Activity="Vandrer";}
+    int state=behavior.EffectiveState;if((state==1 && Math.Abs(targets[i]-cat.X)>3)||(state==1&&sizeIndex==3&&Math.Abs(cat.TargetDepth-cat.Depth)>0.025f)){float coast=behavior.Settle>10?(behavior.Settle-10)/8f:1;MoveToward(cat,targets[i],floor,behavior.WalkSpeed*coast);cat.Activity="Vandrer";}
     else if(state==2){cat.Row=7;cat.Frame=behavior.Frame(5,6);cat.Activity="Vasker seg";}
     else if(state>=3){cat.Row=state==3?13:state==4?11:12;cat.Frame=behavior.Frame(12,4);cat.Activity=state==3?"Sover":state==4?"Loaf":"Ligger";}
     else{cat.Row=0;cat.Frame=0;cat.Activity="Hviler";

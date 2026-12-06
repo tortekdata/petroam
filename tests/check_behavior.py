@@ -22,10 +22,10 @@ settling=CatBehavior(42)
 for _ in range(20):
     settling.state=1;settling.until=0;settling.activity()
     if settling.state!=1:break
-assert settling.state!=1 and settling.settle==12
+assert settling.state!=1 and settling.settle==18
 assert settling.effective_state==1
-for _ in range(6):settling.advance();settling.activity()
+for _ in range(8):settling.advance();settling.activity()
 assert settling.effective_state==0,'missing seated transition'
-for _ in range(6):settling.advance();settling.activity()
+for _ in range(10):settling.advance();settling.activity()
 assert settling.effective_state==settling.state
 print('PASS: independent activity/animation/speeds, uninterrupted naps, walk-to-sit-to-rest transitions')
