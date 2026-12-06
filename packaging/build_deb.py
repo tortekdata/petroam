@@ -49,7 +49,7 @@ files=[('usr/bin/nero-og-balder',b'#!/bin/sh\nexec /usr/bin/python3 /usr/share/n
        ('usr/share/nero-og-balder/linux/nero_balder.py',(ROOT/'linux/nero_balder.py').read_bytes(),0o644),
        ('usr/share/applications/nero-og-balder.desktop',desktop,0o644),
        ('usr/share/doc/nero-og-balder/copyright',(ROOT/'LICENSE').read_bytes(),0o644)]
-for name in ('nero.png','balder.png'):
+for name in ('nero.png','balder.png','grooming.png'):
     files.append(('usr/share/nero-og-balder/assets/'+name,(ROOT/'assets'/name).read_bytes(),0o644))
 files.append(('usr/share/icons/hicolor/128x128/apps/nero-og-balder.png',(ROOT/'assets/tray-nero.png').read_bytes(),0o644))
 members=[('debian-binary',b'2.0\n'),('control.tar.gz',tar([('control',control,0o644)])),('data.tar.gz',tar(files))]

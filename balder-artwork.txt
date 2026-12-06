@@ -22,3 +22,10 @@ curled sleep eyes closed, head near paws, tail wrapped. No text or shadows.
 Background-extraction follow-up requested alpha0 outside cats.
 Deterministic normalization measured connected complete poses, used shared
 scale and margins, and appended rows11–13. Final atlases1536x2912.
+
+Mutual grooming: built-in image_gen. Four columns/two rows of complete
+connected pairs. Nero on left licks Balder's forehead in four tongue/head
+motion frames; Balder on right returns the favor in four frames. Recipient
+relaxed with closed eyes. Preserve coat and eye identities and soft style.
+No text, props or background; alpha0 outside pairs; whole bodies and ears.
+Measured complete pair bounds and normalized to 384x208 cells in grooming.png.

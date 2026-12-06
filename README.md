@@ -6,7 +6,7 @@ Free desktop cats for Windows and Debian-based Linux. Written for Nero and Balde
 
 ## Download and install
 
-Get a ready-made package from **[Releases](https://github.com/tortekdata/nero-og-balder/releases/latest)**. The first release is a preview; use the [complete release list](https://github.com/tortekdata/nero-og-balder/releases) if GitHub does not show a latest stable release yet.
+Get a ready-made package from **[Releases](https://github.com/tortekdata/nero-og-balder/releases)**. The first release is a preview.
 
 * **Windows installer:** download `Nero-og-Balder-0.1.0-Setup.exe` and run the installation wizard. Installs for your user, includes Start menu shortcut and an uninstaller. Optional desktop shortcut. No administrator rights or automatic startup required.
 * **Windows portable:** extract the ZIP and start `NeroDesktop.exe`. Keep `assets` beside it. Uses the .NET Framework included in Windows 10/11. The preview installer is not code-signed.
@@ -33,7 +33,7 @@ Linux draws a red laser dot alongside the pointer; Windows temporarily replaces 
 * Linux: `sudo apt install python3-pyqt5 libx11-6 libxss1`; run `python3 linux/nero_balder.py`. Build `.deb` with `python3 packaging/build_deb.py 0.1.0`. Test in an X11 session with `--smoke-test`.
 * GitHub Actions builds both packages and runs rendering/behavior smoke tests. Tags named `v*` publish packages and SHA-256 checksums after both jobs pass.
 
-The PNGs are sprite atlases with 192×208 cells, 8 columns and 14 rows. Rows 0–10 contain the original actions; rows 11–13 add loaf, reclining and curled sleeping. Generated artwork uses photo references; original private photos/videos are not included. The bundled generation brief is in `balder-artwork.txt`.
+The individual PNGs are sprite atlases with 192×208 cells, 8 columns and 14 rows. Rows 0–10 contain the original actions; rows 11–13 add loaf, reclining and curled sleeping. `grooming.png` has 384×208 cells with eight shared poses where the cats lick each other's heads. Generated artwork uses photo references; original private photos/videos are not included. The bundled generation brief is in `balder-artwork.txt`.
 
 ## License
 

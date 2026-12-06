@@ -23,7 +23,7 @@ og stripete hale. Ikonet ved klokka følger kattevalget. Ved Begge veksler
 det mellom ansiktene hvert fjerde sekund.
 Begge har egne animasjoner for loaf med gjemte poter, avslappet liggende
 og sammenkrøllet søvn. Ved Begge kan de ta en lekejakt eller stelle sammen.
-Stell sammen er en enkel tilnærming med eksisterende vaskepositurer.
+De har også en egen felles animasjon der de slikker hverandre på hodet.
 Hvileblink varer ca. 240 ms med 6–12 sekunders mellomrom.
 
 Laser endrer den vanlige Windows-pilen midlertidig. Tekstmarkør og andre

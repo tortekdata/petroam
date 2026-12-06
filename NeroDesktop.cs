@@ -38,7 +38,7 @@ static class Native {
 }
 
 class PetWindow:Form {
- public float X,Y,Depth=1,TargetDepth=1; public int Row,Frame,NextBlink,BlinkStart=-1; public bool Balder; public string Activity="";
+ public float X,Y,Depth=1,TargetDepth=1; public int Row,Frame,NextBlink,BlinkStart=-1,CellWidth=192; public bool Balder,PairScene; public string Activity="";
  Bitmap atlas; public PetWindow(Bitmap a,bool balder,int offset) {
   atlas=a;Balder=balder;Text=balder?"Balder":"Nero";FormBorderStyle=FormBorderStyle.None;ShowInTaskbar=false;TopMost=true;Size=new Size(144,174);
   Rectangle w=Screen.PrimaryScreen.WorkingArea; X=w.Left+100+offset;Y=w.Bottom-Height;
@@ -50,8 +50,8 @@ class PetWindow:Form {
    using(Graphics g=Graphics.FromImage(frame)) {
     g.InterpolationMode=InterpolationMode.HighQualityBicubic;
     int bodyHeight=Height-18;
-    g.DrawImage(atlas,new Rectangle(0,0,Width,bodyHeight),new Rectangle(Frame*192,Row*208,192,208),GraphicsUnit.Pixel);
-    using(Font f=new Font("Segoe UI",8)) using(Brush background=new SolidBrush(Color.FromArgb(180,25,25,30))) { string label=Balder?"Balder":"Nero";SizeF s=g.MeasureString(label,f);g.FillRectangle(background,(Width-s.Width)/2,bodyHeight,s.Width,17);g.DrawString(label,f,Brushes.White,(Width-s.Width)/2,bodyHeight); }
+    g.DrawImage(atlas,new Rectangle(0,0,Width,bodyHeight),new Rectangle(Frame*CellWidth,Row*208,CellWidth,208),GraphicsUnit.Pixel);
+    using(Font f=new Font("Segoe UI",8)) using(Brush background=new SolidBrush(Color.FromArgb(180,25,25,30))) { string label=PairScene?"Nero og Balder":Balder?"Balder":"Nero";SizeF s=g.MeasureString(label,f);g.FillRectangle(background,(Width-s.Width)/2,bodyHeight,s.Width,17);g.DrawString(label,f,Brushes.White,(Width-s.Width)/2,bodyHeight); }
     if(Activity=="Sover") {g.DrawString("z z Z",SystemFonts.CaptionFont,Brushes.LightSkyBlue,90,12);}
    }
    IntPtr screen=Native.GetDC(IntPtr.Zero),dc=Native.CreateCompatibleDC(screen),hb=frame.GetHbitmap(Color.FromArgb(0)),old=Native.SelectObject(dc,hb);
@@ -67,7 +67,7 @@ class Cats:ApplicationContext {
   protected override void WndProc(ref Message m){if(m.Msg==0x312 && Toggle!=null)Toggle();base.WndProc(ref m);}
   public void Dispose(){Native.UnregisterHotKey(Handle,1);DestroyHandle();}
  }
- NotifyIcon tray; Bitmap atlas,balderAtlas; Icon icon,balderIcon; int shownIcon=-1; PetWindow[] cats; System.Windows.Forms.Timer timer; Hotkeys hotkeys; Random random=new Random();
+ NotifyIcon tray; Bitmap atlas,balderAtlas,groomAtlas; Icon icon,balderIcon; int shownIcon=-1; PetWindow[] cats; PetWindow groomScene; System.Windows.Forms.Timer timer; Hotkeys hotkeys; Random random=new Random();
  bool play,laser,paused,always; int selected=0,tick,sizeIndex=1,pair=0,pairUntil=0,pairNext=450; int[] states={0,0},until={0,0}; float[] targets={200,450}; ToolStripMenuItem[] sizes;
  ToolStripMenuItem playItem,laserItem,pauseItem,alwaysItem;ToolStripMenuItem[] choices;
  string settings=Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),"NeroDesktop","settings.txt");
@@ -78,6 +78,8 @@ class Cats:ApplicationContext {
   if(balderAtlas.Width!=1536 || balderAtlas.Height!=2912)throw new Exception("Balder-bildet har feil størrelse.");
   try {string[] s=File.ReadAllLines(settings);selected=Math.Max(0,Math.Min(2,int.Parse(s[0])));always=bool.Parse(s[1]);if(s.Length>2)sizeIndex=Math.Max(0,Math.Min(3,int.Parse(s[2])));}catch{}
   cats=new[]{new PetWindow(atlas,false,0),new PetWindow(balderAtlas,true,200)};
+  groomAtlas=new Bitmap(Path.Combine(AppDomain.CurrentDomain.BaseDirectory,"assets","grooming.png"));
+  groomScene=new PetWindow(groomAtlas,false,0);groomScene.CellWidth=384;groomScene.PairScene=true;
   // A face crop fills the small notification-area slot better than the whole cat.
   icon=CreateTrayIcon(false);balderIcon=CreateTrayIcon(true);
   ContextMenuStrip menu=new ContextMenuStrip();menu.Items.Add("Nero og Balder").Enabled=false;choices=new ToolStripMenuItem[3];string[] names={"Nero","Balder (Balto)","Begge"};
@@ -126,7 +128,7 @@ class Cats:ApplicationContext {
   if(tick>=pairUntil||play||selected!=2)pair=0;
   for(int i=0;i<2;i++) {
    PetWindow cat=cats[i];bool visible=!paused&&(always||play||idle)&&(selected==2||selected==i);
-   if(!visible){cat.Hide();continue;}if(!cat.Visible)cat.Show();
+   if(!visible){cat.Hide();continue;}if(!cat.Visible&&(pair!=1||!groomScene.Visible))cat.Show();
    Rectangle w=Screen.FromPoint(new Point((int)cat.X+cat.Width/2,(int)cat.Y+cat.Height/2)).WorkingArea;
    if(sizeIndex==3){if(play){Rectangle pointerArea=Screen.FromPoint(Cursor.Position).WorkingArea;cat.TargetDepth=Math.Max(0,Math.Min(1,(Cursor.Position.Y-pointerArea.Top)/(float)Math.Max(1,pointerArea.Height)));}if(pair!=0)cat.TargetDepth=cats[0].TargetDepth;cat.Depth+=(cat.TargetDepth-cat.Depth)*0.018f;ResizePet(cat,DepthWidth(cat.Depth));}
    if(play){Point p=Cursor.Position;Rectangle area=Screen.FromPoint(p).WorkingArea;float tx=Math.Max(area.Left,Math.Min(area.Right-cat.Width,p.X-cat.Width/2+(i==1?55:-25)));float ty=Math.Max(area.Top,Math.Min(area.Bottom-cat.Height,p.Y-cat.Height/2));
@@ -152,6 +154,8 @@ class Cats:ApplicationContext {
    }
    cat.Render();
   }
+  bool together=!paused&&!play&&(always||idle)&&selected==2&&pair==1&&Math.Abs(Math.Abs(cats[1].X-cats[0].X)-cats[0].Width*0.65f)<22&&Math.Abs(cats[1].Y-cats[0].Y)<24;
+  if(together){groomScene.Size=new Size(cats[0].Width*2,cats[0].Height);groomScene.X=(cats[0].X+cats[1].X+cats[0].Width)/2-groomScene.Width/2;groomScene.Y=(cats[0].Y+cats[1].Y)/2;groomScene.Row=(tick/100)%2;groomScene.Frame=(tick/5)%4;if(!groomScene.Visible)groomScene.Show();groomScene.Render();foreach(PetWindow cat in cats)cat.Hide();}else groomScene.Hide();
  }
  public void SelfTest(){
   string result=Path.Combine(AppDomain.CurrentDomain.BaseDirectory,"test-result.txt");
@@ -160,6 +164,7 @@ class Cats:ApplicationContext {
    for(int size=0;size<3;size++){sizeIndex=size;ApplySize();foreach(PetWindow cat in cats){if(cat.Width!=new[]{96,144,216}[size])throw new Exception("Størrelse");}}
    sizeIndex=3;foreach(PetWindow cat in cats){cat.Depth=0;cat.TargetDepth=0;}ApplySize();int far=cats[0].Width;foreach(PetWindow cat in cats){cat.Depth=1;cat.TargetDepth=1;}ApplySize();if(far>=cats[0].Width||far!=58||cats[0].Width!=216)throw new Exception("Dybdeskalering");
    int[] counts={6,8,8,4,5,8,6,6,6,8,8,4,4,4};foreach(PetWindow cat in cats){cat.Show();for(int r=0;r<counts.Length;r++)for(int f=0;f<counts[r];f++){cat.Row=r;cat.Frame=f;cat.Render();}}
+   groomScene.Show();for(int r=0;r<2;r++)for(int f=0;f<4;f++){groomScene.Row=r;groomScene.Frame=f;groomScene.Render();}groomScene.Hide();
    for(int i=0;i<100;i++)Step(null,EventArgs.Empty);
    pair=1;pairUntil=tick+250;for(int i=0;i<100;i++)Step(null,EventArgs.Empty);if(pair!=1)throw new Exception("Stell sammen");
    pair=2;pairUntil=tick+250;pairNext=tick+500;for(int i=0;i<100;i++)Step(null,EventArgs.Empty);if(pair!=2)throw new Exception("Lekejakt");
@@ -170,7 +175,7 @@ class Cats:ApplicationContext {
   finally{ExitThread();}
  }
  public void Preview(){always=true;RefreshMenu();}
- protected override void ExitThreadCore(){timer.Stop();timer.Dispose();Native.Restore();hotkeys.Dispose();tray.Visible=false;tray.Dispose();foreach(PetWindow c in cats)c.Dispose();icon.Dispose();balderIcon.Dispose();atlas.Dispose();balderAtlas.Dispose();base.ExitThreadCore();}
+ protected override void ExitThreadCore(){timer.Stop();timer.Dispose();Native.Restore();hotkeys.Dispose();tray.Visible=false;tray.Dispose();foreach(PetWindow c in cats)c.Dispose();groomScene.Dispose();groomAtlas.Dispose();icon.Dispose();balderIcon.Dispose();atlas.Dispose();balderAtlas.Dispose();base.ExitThreadCore();}
 }
 
 static class Program {

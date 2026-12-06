@@ -96,6 +96,7 @@ class Pet(QWidget):
         self.setAttribute(Qt.WA_ShowWithoutActivating)
         self.setWindowTitle(name)
         self.name, self.atlas = name, atlas
+        self.cell_width=192
         self.row = self.frame = 0
         self.depth = self.target_depth = 1.0
         self.state, self.until, self.next_blink, self.blink_start = 0, 0, 0, -10
@@ -109,7 +110,7 @@ class Pet(QWidget):
     def paintEvent(self, event):
         p = QPainter(self)
         p.setRenderHint(QPainter.SmoothPixmapTransform)
-        p.drawPixmap(0, 0, self.width(), self.height()-18, self.atlas, self.frame*192, self.row*208, 192, 208)
+        p.drawPixmap(0, 0, self.width(), self.height()-18, self.atlas, self.frame*self.cell_width, self.row*208, self.cell_width, 208)
         p.setPen(Qt.white)
         p.fillRect(0, self.height()-18, self.width(), 18, QColor(25, 25, 30, 180))
         p.drawText(0, self.height()-18, self.width(), 18, Qt.AlignCenter, self.name)
@@ -135,6 +136,7 @@ class Laser(QWidget):
 class Companions:
     def __init__(self, app, smoke=False):
         self.app, self.tick = app, 0
+        self.shown_icon=None
         self.config = Path(os.environ.get('XDG_CONFIG_HOME', str(Path.home()/'.config'))) / 'nero-og-balder/settings.json'
         self.selected, self.size, self.always = 0, 1, False
         if not smoke:
@@ -155,6 +157,9 @@ class Companions:
             if pet.atlas.isNull() or pet.atlas.width()!=1536 or pet.atlas.height()<2912:
                 raise RuntimeError('Missing or invalid cat atlas: '+pet.name)
         self.icons = [QIcon(p.atlas.copy(48, 45 if i else 62, 96 if i else 80, 96 if i else 80)) for i,p in enumerate(self.pets)]
+        self.groom=Pet('Nero og Balder',QPixmap(str(ASSETS/'grooming.png')),0)
+        self.groom.cell_width=384
+        if self.groom.atlas.isNull():raise RuntimeError('Missing grooming atlas')
         self.laser = Laser()
         self.menu = QMenu()
         cats = QActionGroup(self.menu)
@@ -210,16 +215,19 @@ class Companions:
         point = self.x11.pointer()
         visible = not self.paused and (self.always or self.play or self.x11.idle() >= 60000)
         index=(self.tick//100)%2 if self.selected==2 else self.selected
-        self.tray.setIcon(self.icons[index])
-        self.tray.setToolTip(('Nero og Balder' if self.selected==2 else self.pets[index].name)+' · Ctrl+Alt+N')
+        if self.shown_icon!=(self.selected,index):
+            self.tray.setIcon(self.icons[index])
+            self.tray.setToolTip(('Nero og Balder' if self.selected==2 else self.pets[index].name)+' · Ctrl+Alt+N')
+            self.shown_icon=(self.selected,index)
         self.laser.setVisible(visible and self.play and self.laser_enabled)
         if self.laser.isVisible(): self.laser.move(point.x()-8, point.y()-8)
         if visible and self.selected==2 and not self.play and self.tick>=self.pair_next:
             self.pair=random.choice((1,2)); self.pair_until=self.tick+220; self.pair_next=self.tick+random.randint(600,1000)
         if self.tick>=self.pair_until or self.play: self.pair=0
         for i, pet in enumerate(self.pets):
-            pet.setVisible(visible and self.selected in (i,2))
-            if not pet.isVisible(): continue
+            enabled=visible and self.selected in (i,2)
+            pet.setVisible(enabled and not (self.pair==1 and self.groom.isVisible()))
+            if not enabled: continue
             screen=QApplication.screenAt(point if self.play else QPoint(round(pet.xpos),round(pet.ypos))) or QApplication.primaryScreen()
             area=screen.availableGeometry()
             if self.size==3:
@@ -258,6 +266,14 @@ class Companions:
             pet.xpos=max(area.left(),min(area.right()-pet.width(),pet.xpos))
             pet.ypos=max(area.top(),min(area.bottom()-pet.height(),pet.ypos))
             pet.move(round(pet.xpos),round(pet.ypos));pet.update()
+        left,right=self.pets
+        together=visible and not self.play and self.selected==2 and self.pair==1 and abs(abs(right.xpos-left.xpos)-left.width()*0.65)<22 and abs(right.ypos-left.ypos)<24
+        self.groom.setVisible(together)
+        if together:
+            self.groom.resize(left.width()*2,left.height())
+            self.groom.move(round((left.xpos+right.xpos+left.width())/2-self.groom.width()/2),round((left.ypos+right.ypos)/2))
+            self.groom.row=(self.tick//100)%2;self.groom.frame=(self.tick//5)%4;self.groom.update()
+            for pet in self.pets:pet.hide()
 
     def move_toward(self, pet, tx, ty, speed):
         dx,dy=tx-pet.xpos,ty-pet.ypos;dist=math.hypot(dx,dy)
@@ -269,6 +285,7 @@ class Companions:
     def close(self):
         self.timer.stop();self.tray.hide();self.laser.close()
         for p in self.pets:p.close()
+        self.groom.close()
         self.x11.close()
 
 
@@ -289,6 +306,9 @@ def main():
                     pet.row=row;pet.frame=frame
                     assert not pet.grab().isNull()
         cats.toggle();cats.step();assert cats.play
+        for row in range(2):
+            for frame in range(4):
+                cats.groom.row=row;cats.groom.frame=frame;assert not cats.groom.grab().isNull()
         cats.pause(True);cats.step();assert all(not p.isVisible() for p in cats.pets)
         cats.close();print('PASS: Linux render, all poses, sizes, play and pause');return 0
     return app.exec_()

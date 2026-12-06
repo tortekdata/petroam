@@ -20,3 +20,11 @@ for name in ('nero','balder'):
             else:
                 assert alpha.getextrema()[1]==0,(name,row,column,'unused cell contains pixels')
 print('PASS: 170 complete frames; Balder has margins around every pose; unused cells transparent')
+groom=Image.open(root/'assets/grooming.png').convert('RGBA')
+assert groom.size==(1536,416)
+for row in range(2):
+    for column in range(4):
+        alpha=groom.crop((column*384,row*208,(column+1)*384,(row+1)*208)).getchannel('A')
+        bounds=alpha.point(lambda a:255 if a>=100 else 0).getbbox()
+        assert bounds and bounds[0]>=2 and bounds[1]>=2 and bounds[2]<=382 and bounds[3]<=206,('grooming',row,column,bounds)
+print('PASS: eight complete mutual-grooming frames')
