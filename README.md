@@ -1,6 +1,6 @@
 # PetRoam 🐾
 
-Free, open-source desktop companions for Windows, Debian-based Linux and Arch Linux. Nero and Balder (Balto) are the first residents, with their own illustrated coats and faces. Other pets are a future extension; this release includes only these two cats. MIT licensed, including the generated cat artwork in `assets/`.
+Free, open-source desktop companions for Windows, Debian-based Linux and Arch Linux. Nero and Balder (Balto) are the first residents, with their own illustrated coats and faces. Other pets are a future extension; this release includes only these two cats. MIT licensed, including the generated cat artwork and room background in `assets/`.
 
 ![Nero and Balder](balder-preview.png)
 
@@ -16,6 +16,8 @@ Get a ready-made package from **[Releases](https://github.com/tortekdata/petroam
 ## Controls
 
 Hold **Shift** and drag a cat with the **left mouse button** to move it. Shift also temporarily reveals the selected cats. Release the mouse button to drop it; in 2D it keeps its new height while roaming. In adaptive 3D mode it gradually returns to its depth plane. Positions last for the current session. Regular clicks pass through the cats when Shift is released. On Linux this interaction requires X11.
+
+Enable **Skjermsparer etter inaktivitet** in the tray menu for an apartment screensaver after one minute without mouse or keyboard input. The selected cats roam in front of a furnished living room with a sofa, cat tree and cat toys. Mouse or keyboard activity dismisses the room immediately. The option is off by default and saved locally. It covers all connected screens, preserves the image proportions, and uses a matching wall color around the image on differently shaped displays. The furniture and toys are scenery; climbing and object interaction are not implemented. One room is included; choosing other rooms/backgrounds is planned for a later version. This is an in-app screensaver, not a session lock or a Windows `.scr` file. On Linux the option requires X11 and is disabled on Wayland.
 
 Right-click the cat icon near the clock to select Nero, Balder, or both; choose small, medium, large or adaptive depth; start play; pause; or quit. **Ctrl+Alt+N** toggles pointer play. Double-clicking the tray icon also toggles play.
 

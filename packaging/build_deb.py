@@ -44,7 +44,7 @@ files=[('usr/bin/petroam',(ROOT/'packaging/linux/petroam').read_text(encoding='u
        ('usr/share/petroam/linux/petroam.py',(ROOT/'linux/petroam.py').read_bytes(),0o644),
        ('usr/share/applications/petroam.desktop',desktop,0o644),
        ('usr/share/doc/petroam/copyright',(ROOT/'LICENSE').read_bytes(),0o644)]
-for name in ('nero.png','balder.png','grooming.png','size.csv'):
+for name in ('nero.png','balder.png','grooming.png','room-living.png','size.csv'):
     files.append(('usr/share/petroam/assets/'+name,(ROOT/'assets'/name).read_bytes(),0o644))
 files.append(('usr/share/icons/hicolor/128x128/apps/petroam.png',(ROOT/'assets/tray-nero.png').read_bytes(),0o644))
 members=[('debian-binary',b'2.0\n'),('control.tar.gz',tar([('control',control,0o644)])),('data.tar.gz',tar(files))]

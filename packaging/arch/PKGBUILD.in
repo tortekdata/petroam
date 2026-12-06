@@ -22,7 +22,7 @@ package() {
   cd "$srcdir/$pkgname-$pkgver"
   install -Dm755 packaging/linux/petroam "$pkgdir/usr/bin/petroam"
   install -Dm644 linux/petroam.py "$pkgdir/usr/share/petroam/linux/petroam.py"
-  for asset in nero.png balder.png grooming.png size.csv; do
+  for asset in nero.png balder.png grooming.png room-living.png size.csv; do
     install -Dm644 "assets/$asset" "$pkgdir/usr/share/petroam/assets/$asset"
   done
   install -Dm644 assets/tray-nero.png "$pkgdir/usr/share/icons/hicolor/128x128/apps/petroam.png"

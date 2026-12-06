@@ -1,4 +1,4 @@
-PetRoam v0.1.5 — Move pets with Shift + drag.
+PetRoam v0.1.5 — Shift + drag and a living-room screensaver.
 
 Hold Shift and drag a cat with the left mouse button. Cats stop moving during
 the drag and keep their drop height in 2D. Adaptive 3D returns smoothly to the
@@ -6,6 +6,12 @@ depth plane. Shift temporarily reveals selected pets; ordinary clicks pass
 through them after Shift is released. Positions last for the current session.
 On Linux, dragging requires X11. Includes regression checks for grab offsets,
 screen bounds, release, and retained drop height.
+
+Optional living-room screensaver after one minute of inactivity, with a sofa,
+cat tree and cat toys. Activity dismisses the room; the option is saved and off
+by default. All monitors are covered. The room artwork is included under MIT.
+This is scenery, with floor roaming; furniture interactions and choosing other
+rooms/backgrounds are planned for later. Linux screensaver support requires X11.
 
 Downloads:
 - Windows installer: `PetRoam-0.1.5-Setup.exe`

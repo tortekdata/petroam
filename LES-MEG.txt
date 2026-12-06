@@ -57,3 +57,11 @@ for denne kjøringen. Laserens visuelle utseende er ikke automatisk kontrollert.
 PetRoam 0.1.2: Lengre stelleøkter veksler mellom labb/fjes, vask av hode og
 ører med labben og slikking av siden/magen. Små pauser gjør stellet roligere.
 Foreløpig er bare Nero og Balder med. Andre kjæledyr er planlagt for senere.
+
+Hold Shift og dra med venstre museknapp for å flytte en katt. I 2D beholder den
+høyden du slipper den på. Plasseringen gjelder denne økten.
+
+Skjermsparer etter inaktivitet kan slås på i menyen. Etter ett minutt uten
+aktivitet vises en stue med sofa, kattetre og katteleker bak kattene.
+Mus eller tastatur lukker stuen. Valget lagres og er avslått som standard.
+Dette låser ikke PC-en. Flere stuer/bakgrunner er planlagt senere.

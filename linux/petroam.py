@@ -155,6 +155,20 @@ class X11:
             self.display = None
 
 
+class Saver(QWidget):
+    def __init__(self,bounds,room):
+        super().__init__(None,Qt.Tool|Qt.FramelessWindowHint|Qt.WindowStaysOnTopHint|Qt.WindowDoesNotAcceptFocus)
+        self.room=room
+        self.setAttribute(Qt.WA_ShowWithoutActivating)
+        self.setGeometry(bounds)
+
+    def paintEvent(self,event):
+        painter=QPainter(self);painter.fillRect(self.rect(),QColor(218,202,184))
+        painter.setRenderHint(QPainter.SmoothPixmapTransform)
+        size=self.room.size().scaled(self.size(),Qt.KeepAspectRatio)
+        painter.drawPixmap(QRectF((self.width()-size.width())/2,self.height()-size.height(),size.width(),size.height()),self.room,QRectF(self.room.rect()))
+
+
 class Pet(QWidget):
     def __init__(self, name, atlas, offset):
         super().__init__(None, Qt.Tool | Qt.FramelessWindowHint | Qt.WindowStaysOnTopHint | Qt.WindowTransparentForInput)
@@ -263,12 +277,16 @@ class Companions:
         self.config = Path(config_path) if config_path is not None else Path(os.environ.get('XDG_CONFIG_HOME', str(Path.home()/'.config'))) / 'nero-og-balder/settings.json'
         self.selected, self.size, self.always = 0, 1, False
         self.names=['Nero','Balder']
+        self.screensaver=False;self.saver_windows=[]
+        self.room=QPixmap(str(ASSETS/'room-living.png'))
+        if self.room.isNull():raise RuntimeError('Missing living-room backdrop')
         if not smoke or config_path is not None:
             try:
                 data = json.loads(self.config.read_text(encoding='utf-8'))
                 self.selected = max(0, min(2, int(data['cat'])))
                 self.size = max(0, min(3, int(data['size'])))
                 self.always = bool(data['always'])
+                self.screensaver=data.get('screensaver',False) is True
                 names=data.get('names',[])
                 if isinstance(names,list):
                     self.names=[clean_name(names[i] if len(names)>i else None,self.names[i]) for i in range(2)]
@@ -323,6 +341,11 @@ class Companions:
         self.play_action.setCheckable(True)
         self.check('Laserprikk ved musepekeren', False, lambda value: setattr(self,'laser_enabled',value))
         self.check('Vis også mens jeg bruker PC-en', self.always, self.set_always)
+        self.saver_action=self.menu.addAction('Skjermsparer etter inaktivitet')
+        self.saver_action.setCheckable(True);self.saver_action.setChecked(self.screensaver)
+        self.saver_action.setEnabled(bool(self.x11.display))
+        self.saver_action.setToolTip('Krever X11 for å oppdage inaktivitet og avslutte ved aktivitet.')
+        self.saver_action.triggered.connect(self.set_screensaver)
         self.check('Pause / skjul kattene', False, self.pause)
         self.menu.addSeparator()
         self.menu.addAction('Om PetRoam',lambda:QMessageBox.information(None,'PetRoam','PetRoam v'+app.applicationVersion()+'\n\nProgramvaren leveres som den er, uten garanti, og brukes på eget ansvar. Opphavspersoner og bidragsytere fraskriver seg ansvar i den grad gjeldende lov tillater det. Se LICENSE for MIT-vilkårene.'))
@@ -345,7 +368,7 @@ class Companions:
 
     def save(self,names=None):
         try:
-            atomic_save(self.config,dict(cat=self.selected,size=self.size,always=self.always,names=self.names if names is None else names))
+            atomic_save(self.config,dict(cat=self.selected,size=self.size,always=self.always,names=self.names if names is None else names,screensaver=self.screensaver))
             self.last_save_error=None;return True
         except OSError as error:
             self.last_save_error=str(error)
@@ -384,14 +407,33 @@ class Companions:
 
     def finish_drag(self):self.drag_visible_until=self.tick+250
 
+    def set_screensaver(self,value):
+        previous=self.screensaver;self.screensaver=value
+        if not self.save():self.screensaver=previous
+        self.saver_action.setChecked(self.screensaver)
+        self.update_screensaver(False)
+
+    def update_screensaver(self,active):
+        bounds=[s.geometry() for s in QApplication.screens()]
+        if active and len(bounds)==len(self.saver_windows) and all(w.geometry()==b for w,b in zip(self.saver_windows,bounds)):return
+        for window in self.saver_windows:window.close();window.deleteLater()
+        self.saver_windows=[]
+        if active:
+            for rect in bounds:
+                window=Saver(rect,self.room);window.show();self.saver_windows.append(window)
+            for pet in (*self.pets,self.groom):
+                if pet.isVisible():pet.raise_()
+
     def step(self):
         self.tick += 1
         if self.x11.hotkey(): self.toggle()
         point = self.x11.pointer()
         shift=bool(QApplication.queryKeyboardModifiers()&Qt.ShiftModifier)
         dragging=any(p.dragging for p in self.pets)
+        idle=self.x11.idle()>=60000
+        self.update_screensaver(self.screensaver and bool(self.x11.display) and idle and not self.paused and not self.play and not dragging)
         if dragging:self.drag_visible_until=self.tick+250
-        visible = not self.paused and (self.always or self.play or shift or self.tick<self.drag_visible_until or self.x11.idle() >= 60000)
+        visible = not self.paused and (self.always or self.play or shift or self.tick<self.drag_visible_until or idle)
         index=(self.tick//100)%2 if self.selected==2 else self.selected
         if self.shown_icon!=(self.selected,index):
             self.tray.setIcon(self.icons[index])
@@ -446,8 +488,8 @@ class Companions:
                         if self.size==3:pet.target_depth=behavior.random.random()
                     elif self.size==3:pet.target_depth=pet.depth
                 state=behavior.effective_state
-                floor=area.top()+area.height()*(0.3+0.7*pet.depth)-pet.height() if self.size==3 else area.bottom()-pet.height()
-                if self.size!=3 and pet.manual_floor is not None:floor=max(area.top(),min(area.bottom()-pet.height(),pet.manual_floor))
+                floor=area.top()+area.height()*((0.62+0.38*pet.depth) if self.saver_windows else (0.3+0.7*pet.depth))-pet.height() if self.size==3 else area.bottom()-pet.height()
+                if not self.saver_windows and self.size!=3 and pet.manual_floor is not None:floor=max(area.top(),min(area.bottom()-pet.height(),pet.manual_floor))
                 pet.ypos+=(floor-pet.ypos)*0.15
                 if self.pair:
                     lead=self.pets[self.pair_leader]
@@ -493,6 +535,7 @@ class Companions:
         else:behavior.motion_speed*=0.6;pet.row=0;pet.frame=0
 
     def close(self):
+        self.update_screensaver(False)
         self.timer.stop();self.tray.hide();self.laser.close()
         for p in self.pets:p.close()
         self.groom.close()
@@ -511,6 +554,22 @@ def main():
         blocked=subprocess.run([sys.executable,str(Path(__file__).resolve()),'--smoke-test'],capture_output=True,text=True,timeout=10)
         assert blocked.returncode==2 and 'instance lock' in blocked.stderr,'occupied lock produced a false test pass'
         cats.always=True;cats.selected=2
+        cats.update_screensaver(True)
+        assert len(cats.saver_windows)==len(QApplication.screens()) and all(w.isVisible() for w in cats.saver_windows)
+        assert all(not w.grab().isNull() for w in cats.saver_windows)
+        cats.update_screensaver(False);assert not cats.saver_windows
+        actual_idle=cats.x11.idle
+        try:
+            cats.x11.idle=lambda:60001
+            cats.step();assert not cats.saver_windows,'screensaver enabled by default'
+            cats.screensaver=True;cats.step();assert cats.saver_windows,'idle did not open room'
+            cats.x11.idle=lambda:0
+            cats.step();assert not cats.saver_windows,'activity did not dismiss room'
+            cats.x11.idle=lambda:60001
+            cats.play=True;cats.step();assert not cats.saver_windows,'play opened screensaver'
+            cats.play=False;cats.paused=True;cats.step();assert not cats.saver_windows,'pause opened screensaver'
+        finally:
+            cats.x11.idle=actual_idle;cats.screensaver=False;cats.play=False;cats.paused=False
         from PyQt5.QtCore import QEvent, QPointF
         from PyQt5.QtGui import QMouseEvent
         pet=cats.pets[0];area=QApplication.primaryScreen().availableGeometry()
@@ -548,6 +607,7 @@ def main():
             config=Path(directory)/'settings.json'
             config.write_text(json.dumps(dict(cat=2,size=1,always=True)))
             renamed=Companions(app,True,config)
+            renamed.set_screensaver(True)
             assert renamed.names==['Nero','Balder'],'legacy settings lost default names'
             identities=[pet.atlas.cacheKey() for pet in renamed.pets]
             renamed.set_name(0,'  Sølve  ');renamed.set_name(1,'Luna')
@@ -566,6 +626,7 @@ def main():
             renamed.step()
             renamed.close()
             reloaded=Companions(app,True,config)
+            assert reloaded.screensaver,'screensaver setting did not survive restart'
             assert reloaded.names==['Sølve','Luna'],'names did not survive restart'
             assert (reloaded.selected,reloaded.size)==(2,1),'rename changed other preferences'
             reloaded.close()
