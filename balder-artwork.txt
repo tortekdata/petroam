@@ -1,0 +1,24 @@
+Artwork workflow: built-in image_gen, identity-preserve / stylized-concept.
+References: original Nero atlas (pose/layout/style); user photos 6-Bilde-6.jpg
+(face) and 5-Bilde-5.jpg (back markings and tail), supplied 2026-12-06.
+The video was not used as a motion reference.
+
+Prompt: Replace the black tuxedo cat in every occupied cell of the original
+8-column, 11-row atlas with Balder. Keep pose, baseline, scale, frame counts,
+and transparent unused cells. Match Nero's soft detailed cute semi-realistic
+kitten illustration style. Balder is mostly white with a wide white blaze,
+brown-gray tabby cap/ears and outer cheek patches, pale blue-gray eyes,
+pink nose, distinct tabby back patches and striped tail with dark tip.
+No collar/harness, text, outlines, background, extra cells, clipped cats.
+Rows: idle6, run-right8, run-left8, paw4, jump5, lowered-head8, waiting6,
+groom6, calm6, look8, look8. Target1536x2288, cells192x208, alpha PNG.
+
+Additional built-in image_gen prompt: 4 columns x 6 rows of complete isolated
+cats with transparent gutters. Nero loaf4, reclining4, curled sleeping4;
+Balder loaf4, reclining4, curled sleeping4. Gentle breathing variation,
+consistent scale and registration. Preserve each coat/eye identity.
+Loaf paws completely tucked away; reclining front paws extended/head up;
+curled sleep eyes closed, head near paws, tail wrapped. No text or shadows.
+Background-extraction follow-up requested alpha0 outside cats.
+Deterministic normalization measured connected complete poses, used shared
+scale and margins, and appended rows11–13. Final atlases1536x2912.

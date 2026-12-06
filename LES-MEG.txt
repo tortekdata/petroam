@@ -1,0 +1,40 @@
+NERO OG BALDER – liten Windows-app
+
+Start NeroDesktop.exe. Ingen installasjon eller administratorrettigheter trengs.
+Behold assets-mappen sammen med programmet.
+
+Høyreklikk katteikonet ved klokka. Windows kan legge det under pilen for
+skjulte ikoner. Dobbeltklikk ikonet eller trykk Ctrl+Alt+N for å starte/stoppe lek.
+
+Menyen tilbyr Nero, Balder (Balto) eller begge, pause, visning mens du arbeider,
+og rød laserpeker under lek. Som standard vises kattene etter 60 sekunder uten
+mus- eller tastaturaktivitet. De skjules når du arbeider igjen.
+
+Størrelse: Liten, Middels, Stor eller Adaptiv størrelse (3D-effekt).
+Adaptiv størrelse gir dybde med bevegelse oppover/innover og gradvis skalering
+fra 58 til 216 piksler. Under lek følger dybden musepekerens høyde.
+Dette er en 2D-figur med perspektiveffekt, ikke en full 3D-modell.
+Kattevalg, størrelse og valget om alltid å vise lagres lokalt i
+%LOCALAPPDATA%\NeroDesktop\settings.txt.
+
+Nero bruker den lagrede Tuxie-figuren, inspirert av Nero. Balder har sin egen
+figur basert på fotografiene hans: hvit pels, tabbyflekker, lys blågrå øyne
+og stripete hale. Ikonet ved klokka følger kattevalget. Ved Begge veksler
+det mellom ansiktene hvert fjerde sekund.
+Begge har egne animasjoner for loaf med gjemte poter, avslappet liggende
+og sammenkrøllet søvn. Ved Begge kan de ta en lekejakt eller stelle sammen.
+Stell sammen er en enkel tilnærming med eksisterende vaskepositurer.
+Hvileblink varer ca. 240 ms med 6–12 sekunders mellomrom.
+
+Laser endrer den vanlige Windows-pilen midlertidig. Tekstmarkør og andre
+spesialpekere beholder Windows-utseendet. Avslutt lek eller appen for å
+gjenopprette vanlig peker. En separat vaktprosess gjenoppretter pekeren hvis
+hovedprosessen avsluttes uventet. Appen endrer ikke lagret musepekertema.
+
+Appen starter ikke automatisk med Windows og bruker ikke nettverk.
+Avslutt appen fra menyen før du bytter programfilen ved en oppdatering.
+
+Utvikling: build.ps1 bygger med Windows sin .NET Framework-kompilator.
+NeroDesktop.exe --self-test kjører en kort funksjonstest og avslutter.
+Resultat skrives til test-result.txt. --preview viser katten også under aktivitet
+for denne kjøringen. Laserens visuelle utseende er ikke automatisk kontrollert.

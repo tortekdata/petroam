@@ -1,0 +1,10 @@
+*.exe
+*.dll
+*.zip
+*.deb
+*.pyc
+__pycache__/
+test-result.txt
+dist/
+build/
+artwork-source/
