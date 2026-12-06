@@ -1,6 +1,6 @@
 # PetRoam 🐾
 
-Free, open-source desktop companions for Windows and Debian-based Linux. Nero and Balder (Balto) are the first residents, with their own illustrated coats and faces. Other pets are a future extension; this release includes only these two cats. MIT licensed, including the generated cat artwork in `assets/`.
+Free, open-source desktop companions for Windows, Debian-based Linux and Arch Linux. Nero and Balder (Balto) are the first residents, with their own illustrated coats and faces. Other pets are a future extension; this release includes only these two cats. MIT licensed, including the generated cat artwork in `assets/`.
 
 ![Nero and Balder](balder-preview.png)
 
@@ -8,9 +8,10 @@ Free, open-source desktop companions for Windows and Debian-based Linux. Nero an
 
 Get a ready-made package from **[Releases](https://github.com/tortekdata/petroam/releases)**. Earlier versions were released under the cats' names. This is a preview release.
 
-* **Windows installer:** download `PetRoam-0.1.3-Setup.exe` and run the installation wizard. Installs for your user, includes Start menu shortcut and an uninstaller. Optional desktop shortcut. No administrator rights or automatic startup required. The installer upgrades earlier desktop-cat installations.
+* **Windows installer:** download `PetRoam-0.1.4-Setup.exe` and run the installation wizard. Installs for your user, includes Start menu shortcut and an uninstaller. Optional desktop shortcut. No administrator rights or automatic startup required. The installer upgrades earlier desktop-cat installations.
 * **Windows portable:** extract `PetRoam-Windows-portable.zip` and start `PetRoam.exe`. Keep `assets` beside it. Uses the .NET Framework included in Windows 10/11. The preview installer is not code-signed.
-* **Debian / Ubuntu / Mint:** download `petroam_0.1.3_all.deb`, open it with your software installer, or run `sudo apt install ./petroam_0.1.3_all.deb`. APT installs Python/Qt dependencies and replaces the old `nero-og-balder` package automatically. Launch **PetRoam** from the application menu. Remove with `sudo apt remove petroam`.
+* **Debian / Ubuntu / Mint:** download `petroam_0.1.4_all.deb`, open it with your software installer, or run `sudo apt install ./petroam_0.1.4_all.deb`. APT installs Python/Qt dependencies and replaces the old `nero-og-balder` package automatically. Launch **PetRoam** from the application menu. Remove with `sudo apt remove petroam`.
+* **Arch Linux:** download `petroam-0.1.4-1-any.pkg.tar.zst` and install with `sudo pacman -U ./petroam-0.1.4-1-any.pkg.tar.zst`. Pacman resolves the runtime dependencies. Launch **PetRoam** from the application menu or run `petroam`. Remove with `sudo pacman -R petroam`. This is a downloadable package, not an AUR or official-repository listing.
 
 ## Controls
 
@@ -19,6 +20,8 @@ Right-click the cat icon near the clock to select Nero, Balder, or both; choose 
 By default, cats appear after one minute without input. Enable the **always-visible option** to keep them on screen while you work. They walk, groom, loaf, lie down, nap, and occasionally chase or groom each other when both are selected. Idle blinking is spaced 6–12 seconds apart. Adaptive size simulates depth with scaling, not a 3D model. The app currently has a Norwegian interface; an English default and a language selector are planned.
 
 Each cat has its own tray portrait. With both selected, the portraits alternate every four seconds. Hover over the tray icon to see the installed PetRoam version, selected cats and play shortcut. Local settings remember the cat selection, size and always-visible preference. No telemetry or network access at runtime.
+
+You can rename each pet independently in the **pet-names submenu** of the tray menu. Names are saved and shown in menu choices, labels and the tray tooltip. Blank names keep the previous value; names are limited to 24 characters. Long labels are abbreviated to fit. Renaming changes display names only, so the pets keep their artwork and behavior identities. Earlier settings without names still use Nero and Balder. Names are applied only after the settings file has been saved successfully.
 
 Cats have separate activity schedules, animation clocks, speeds and play reactions. Shared activities are brief, occasional encounters; sleeping cats are left alone. They ease their speed and settle through a seated pose before lying down. Corresponding 2D poses have equal visible body height, with preserved proportions; only adaptive mode changes size with depth.
 
@@ -34,8 +37,9 @@ Linux draws a red laser dot alongside the pointer; Windows temporarily replaces 
 
 * Windows: C# / Windows Forms, in `PetRoam.cs`. Run `./build.ps1` from PowerShell; uses the compiler included with .NET Framework. `PetRoam.exe --self-test` writes `test-result.txt` and exits.
 * Windows installer: [Inno Setup](https://jrsoftware.org/isinfo.php); compile `packaging/windows.iss` after building the app.
-* Linux: `sudo apt install python3-pyqt5 libx11-6 libxss1`; run `python3 linux/petroam.py`. Build `.deb` with `python3 packaging/build_deb.py 0.1.3`. Test in an X11 session with `--smoke-test`.
-* GitHub Actions builds both packages and runs rendering/behavior smoke tests. Tags named `v*` publish packages and SHA-256 checksums after both jobs pass.
+* Linux: `sudo apt install python3-pyqt5 libx11-6 libxss1`; run `python3 linux/petroam.py`. Build `.deb` with `python3 packaging/build_deb.py 0.1.4`. Test in an X11 session with `--smoke-test`.
+* Arch: run `python3 packaging/build_arch.py` to prepare `dist/arch-build/PKGBUILD` and a checksummed local source archive, then run `makepkg -si` in that directory on Arch as a regular user. The release also includes `petroam-0.1.4-1.src.tar.gz` with the recipe and complete sources. Extract it and run `makepkg -si` to rebuild. No private source images are included.
+* GitHub Actions builds Windows, Debian and native Arch packages and runs rendering/behavior smoke tests. Tags named `v*` publish packages and SHA-256 checksums after all platform jobs pass. Arch builds use `makepkg` as an unprivileged user, then test installation, startup and removal with pacman inside an Arch container.
 
 The individual PNGs are sprite atlases with 192×208 cells, 8 columns and 16 rows. Rows 0–10 contain the original actions; rows 11–13 add loaf, reclining and curled sleeping; rows 14–15 add head/ear washing and body licking. `size.csv` measures the occupied bounds of each animation row, so both renderers can match the cats' body heights without stretching them. Re-run `measure-size.ps1` after changing an atlas, and run the artwork checks. `grooming.png` has 384×208 cells with eight shared poses where the cats lick each other's heads. Generated artwork uses photo references; original private photos/videos are not included. The bundled generation brief is in `balder-artwork.txt`.
 
@@ -47,12 +51,20 @@ See [future pet profiles](docs/PET-PROFILES.md) for the design direction for oth
 
 [MIT](LICENSE). Free to use, modify and share, including commercial use. Third-party runtimes and installer components retain their own licenses.
 
+## Disclaimer
+
+PetRoam is provided as is, without warranties. Use it at your own risk. To the
+extent permitted by applicable law, the authors, copyright holders and
+contributors disclaim liability for claims, losses or damage arising from use
+of the software. See [LICENSE](LICENSE) for the full MIT terms. This notice does
+not exclude liability that applicable law does not permit to be excluded.
+
 ## Contributing
 
 Code and AI-assisted contributions are welcome through forks and pull requests.
 See [CONTRIBUTING.md](CONTRIBUTING.md) for tests, artwork requirements and the
 review process. The project owner reviews and decides which changes to merge.
-PR checks build Windows and Debian packages; release publishing is limited to
+PR checks build Windows, Debian and Arch packages; release publishing is limited to
 validated version-tag pushes. Anders is the on-demand independent AI reviewer;
 the owner requests reviews and decides merges. Automatic future monitoring is
 not configured. New species and substantial features should be discussed in an

@@ -93,9 +93,41 @@ jobs:
         with:
           name: debian-package
           path: dist/*.deb
+  arch:
+    needs: version
+    runs-on: ubuntu-24.04
+    container: archlinux:latest
+    env:
+      APP_VERSION: ${{ needs.version.outputs.app_version }}
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install Arch build and test dependencies
+        run: |
+          pacman -Syu --noconfirm --needed base-devel python python-pyqt5 python-pillow libx11 libxss xorg-server-xvfb xorg-xauth
+          useradd --create-home builder
+      - name: Build with makepkg, install and test
+        run: |
+          python packaging/build_arch.py
+          chown -R builder:builder dist/arch-build
+          runuser -u builder -- bash -c 'cd "$1"; makepkg --noconfirm --cleanbuild --check && makepkg --allsource --noconfirm' -- "$GITHUB_WORKSPACE/dist/arch-build"
+          cp dist/arch-build/*.pkg.tar.zst dist/
+          cp dist/arch-build/*.src.tar.gz dist/
+          pacman -U --noconfirm "dist/petroam-${APP_VERSION}-1-any.pkg.tar.zst"
+          test "$(pacman -Q petroam)" = "petroam ${APP_VERSION}-1"
+          test -f /usr/share/applications/petroam.desktop
+          xvfb-run -a /usr/bin/petroam --smoke-test
+          pacman -R --noconfirm petroam
+          test ! -e /usr/bin/petroam
+          test ! -e /usr/share/applications/petroam.desktop
+      - uses: actions/upload-artifact@v4
+        with:
+          name: arch-packages
+          path: |
+            dist/*.pkg.tar.zst
+            dist/*.src.tar.gz
   release:
     if: github.event_name == 'push' && startsWith(github.ref, 'refs/tags/v')
-    needs: [version, windows, debian]
+    needs: [version, windows, debian, arch]
     runs-on: ubuntu-24.04
     permissions:
       contents: write
@@ -114,6 +146,8 @@ jobs:
           test "$GITHUB_REF_NAME" = "v$APP_VERSION"
           test -f "PetRoam-${APP_VERSION}-Setup.exe"
           test -f PetRoam-Windows-portable.zip
+          test -f "petroam-${APP_VERSION}-1-any.pkg.tar.zst"
+          test -f "petroam-${APP_VERSION}-1.src.tar.gz"
           test "$(dpkg-deb -f "petroam_${APP_VERSION}_all.deb" Version)" = "$APP_VERSION"
-          sha256sum *.exe *.zip *.deb > SHA256SUMS.txt
+          sha256sum *.exe *.zip *.deb *.pkg.tar.zst *.src.tar.gz > SHA256SUMS.txt
           gh release create "$GITHUB_REF_NAME" ./* --repo "$GITHUB_REPOSITORY" --title "PetRoam $GITHUB_REF_NAME" --notes-file ../RELEASE-NOTES.md --prerelease

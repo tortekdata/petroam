@@ -61,6 +61,11 @@ the product change first.
 
 ## Artwork and pet behavior
 
+Arch packaging checks run in an Arch container in CI. To build locally on Arch,
+run `python packaging/build_arch.py`, enter `dist/arch-build`, and run
+`makepkg -si` as a regular user. The PKGBUILD declares runtime and check
+dependencies and verifies the source checksum. Do not run makepkg as root.
+
 Keep complete ears, bodies, paws and tails inside each frame. Preserve anchors,
 scale, coat identity and transparency. After changing an atlas, regenerate
 `assets/size.csv` with `measure-size.ps1` on Windows and run the artwork checks.

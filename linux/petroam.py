@@ -7,13 +7,31 @@ import os
 from pathlib import Path
 import random
 import sys
+import tempfile
+import subprocess
 from PyQt5.QtCore import Qt, QTimer, QPoint, QLockFile, QRectF
 from PyQt5.QtGui import QPixmap, QPainter, QIcon, QCursor, QColor
-from PyQt5.QtWidgets import QApplication, QWidget, QSystemTrayIcon, QMenu, QActionGroup
+from PyQt5.QtWidgets import QApplication, QWidget, QSystemTrayIcon, QMenu, QActionGroup, QInputDialog, QMessageBox
 
 ROOT = Path(__file__).resolve().parent.parent
 ASSETS = ROOT / 'assets'
 COUNTS = [6, 8, 8, 4, 5, 8, 6, 6, 6, 8, 8, 4, 4, 4, 4, 4]
+
+def clean_name(value,fallback):
+    if not isinstance(value,str):return fallback
+    return ''.join(c for c in value.strip() if c.isprintable())[:24] or fallback
+
+def atomic_save(path,data):
+    path.parent.mkdir(parents=True,exist_ok=True)
+    temporary=None
+    try:
+        with tempfile.NamedTemporaryFile(mode='w',encoding='utf-8',dir=path.parent,prefix='.petroam-',suffix='.tmp',delete=False) as stream:
+            temporary=Path(stream.name)
+            json.dump(data,stream,ensure_ascii=False)
+            stream.flush();os.fsync(stream.fileno())
+        os.replace(temporary,path)
+    finally:
+        if temporary is not None and temporary.exists():temporary.unlink()
 
 
 class CatBehavior:
@@ -182,7 +200,8 @@ class Pet(QWidget):
         p.setOpacity(1)
         p.setPen(Qt.white)
         p.fillRect(0, self.height()-18, self.width(), 18, QColor(25, 25, 30, 180))
-        p.drawText(0, self.height()-18, self.width(), 18, Qt.AlignCenter, self.name)
+        label=p.fontMetrics().elidedText(self.name,Qt.ElideRight,max(1,self.width()-8))
+        p.drawText(0, self.height()-18, self.width(), 18, Qt.AlignCenter, label)
         p.end()
 
 
@@ -203,17 +222,22 @@ class Laser(QWidget):
 
 
 class Companions:
-    def __init__(self, app, smoke=False):
+    def __init__(self, app, smoke=False, config_path=None):
         self.app, self.tick = app, 0
+        self.smoke=smoke;self.last_save_error=None
         self.shown_icon=None
-        self.config = Path(os.environ.get('XDG_CONFIG_HOME', str(Path.home()/'.config'))) / 'nero-og-balder/settings.json'
+        self.config = Path(config_path) if config_path is not None else Path(os.environ.get('XDG_CONFIG_HOME', str(Path.home()/'.config'))) / 'nero-og-balder/settings.json'
         self.selected, self.size, self.always = 0, 1, False
-        if not smoke:
+        self.names=['Nero','Balder']
+        if not smoke or config_path is not None:
             try:
                 data = json.loads(self.config.read_text())
                 self.selected = max(0, min(2, int(data['cat'])))
                 self.size = max(0, min(3, int(data['size'])))
                 self.always = bool(data['always'])
+                names=data.get('names',[])
+                if isinstance(names,list):
+                    self.names=[clean_name(names[i] if len(names)>i else None,self.names[i]) for i in range(2)]
             except (OSError, ValueError, KeyError, TypeError):
                 pass
         self.play = self.paused = self.laser_enabled = False
@@ -240,10 +264,16 @@ class Companions:
         self.menu = QMenu()
         self.menu.addAction('PetRoam').setEnabled(False)
         cats = QActionGroup(self.menu)
-        for i, name in enumerate(('Nero','Balder (Balto)','Begge')):
+        self.cat_actions=[]
+        for i, name in enumerate((*self.names,'Begge')):
             a = self.menu.addAction(name)
+            self.cat_actions.append(a)
             a.setCheckable(True); a.setChecked(i == self.selected); cats.addAction(a)
             a.triggered.connect(lambda checked, n=i: self.choose(n))
+        name_menu=self.menu.addMenu('Navn på dyrene')
+        self.rename_actions=[]
+        for i,name in enumerate(self.names):
+            self.rename_actions.append(name_menu.addAction('Endre navn på '+name,lambda checked=False,n=i:self.rename(n)))
         sizes = self.menu.addMenu('Størrelse på kattene')
         group = QActionGroup(sizes)
         for i, name in enumerate(('Liten','Middels','Stor','Adaptiv størrelse (3D-effekt)')):
@@ -257,10 +287,12 @@ class Companions:
         self.check('Vis også mens jeg bruker PC-en', self.always, self.set_always)
         self.check('Pause / skjul kattene', False, self.pause)
         self.menu.addSeparator()
+        self.menu.addAction('Om PetRoam',lambda:QMessageBox.information(None,'PetRoam','PetRoam v'+app.applicationVersion()+'\n\nProgramvaren leveres som den er, uten garanti, og brukes på eget ansvar. Opphavspersoner og bidragsytere fraskriver seg ansvar i den grad gjeldende lov tillater det. Se LICENSE for MIT-vilkårene.'))
         self.menu.addAction('Avslutt', app.quit)
         self.tray = QSystemTrayIcon(self.icons[self.selected % 2], app)
         self.tray.setToolTip('PetRoam v'+app.applicationVersion()+' · Ctrl+Alt+N')
         self.tray.setContextMenu(self.menu)
+        self.apply_names()
         self.tray.activated.connect(lambda reason: self.toggle() if reason == QSystemTrayIcon.DoubleClick else None)
         if not smoke:
             self.tray.show()
@@ -273,9 +305,31 @@ class Companions:
     def check(self, title, value, callback):
         a = self.menu.addAction(title); a.setCheckable(True); a.setChecked(value); a.toggled.connect(callback)
 
-    def save(self):
-        self.config.parent.mkdir(parents=True, exist_ok=True)
-        self.config.write_text(json.dumps(dict(cat=self.selected, size=self.size, always=self.always)))
+    def save(self,names=None):
+        try:
+            atomic_save(self.config,dict(cat=self.selected,size=self.size,always=self.always,names=self.names if names is None else names))
+            self.last_save_error=None;return True
+        except OSError as error:
+            self.last_save_error=str(error)
+            if not self.smoke:QMessageBox.warning(None,'PetRoam','Innstillingene ble ikke lagret. Forrige lagrede valg er beholdt.\n'+str(error))
+            return False
+
+    def apply_names(self):
+        for i,name in enumerate(self.names):
+            self.pets[i].name=name;self.pets[i].setWindowTitle(name)
+            self.cat_actions[i].setText(name.replace('&','&&'))
+            self.rename_actions[i].setText('Endre navn på '+name.replace('&','&&'))
+        self.groom.name=' og '.join(self.names)
+        self.shown_icon=None
+
+    def rename(self,index):
+        value,accepted=QInputDialog.getText(None,'Navn på dyret','Nytt navn:',text=self.names[index])
+        if accepted:self.set_name(index,value)
+
+    def set_name(self,index,value):
+        candidate=list(self.names);candidate[index]=clean_name(value,self.names[index])
+        if not self.save(candidate):return False
+        self.names=candidate;self.apply_names();return True
 
     def choose(self, n): self.selected=n; self.save()
     def resize(self, n): self.size=n; self.save()
@@ -295,7 +349,7 @@ class Companions:
         index=(self.tick//100)%2 if self.selected==2 else self.selected
         if self.shown_icon!=(self.selected,index):
             self.tray.setIcon(self.icons[index])
-            self.tray.setToolTip('PetRoam v'+self.app.applicationVersion()+' · '+('Nero og Balder' if self.selected==2 else self.pets[index].name)+' · Ctrl+Alt+N')
+            self.tray.setToolTip('PetRoam v'+self.app.applicationVersion()+' · '+(' og '.join(self.names) if self.selected==2 else self.names[index])+' · Ctrl+Alt+N')
             self.shown_icon=(self.selected,index)
         self.laser.setVisible(visible and self.play and self.laser_enabled)
         if self.laser.isVisible(): self.laser.move(point.x()-8, point.y()-8)
@@ -396,12 +450,16 @@ class Companions:
 
 
 def main():
-    app=QApplication(sys.argv);app.setApplicationName('PetRoam');app.setApplicationVersion('0.1.3');app.setQuitOnLastWindowClosed(False)
+    app=QApplication(sys.argv);app.setApplicationName('PetRoam');app.setApplicationVersion('0.1.4');app.setQuitOnLastWindowClosed(False)
     smoke='--smoke-test' in sys.argv
     lock=QLockFile(str(Path(os.environ.get('XDG_RUNTIME_DIR','/tmp'))/('nero-balder-'+str(os.getuid())+'.lock')))
-    if not lock.tryLock(0):return 0
+    if not lock.tryLock(0):
+        if smoke:print('FAIL: another instance holds the instance lock',file=sys.stderr);return 2
+        return 0
     cats=Companions(app,smoke)
     if smoke:
+        blocked=subprocess.run([sys.executable,str(Path(__file__).resolve()),'--smoke-test'],capture_output=True,text=True,timeout=10)
+        assert blocked.returncode==2 and 'instance lock' in blocked.stderr,'occupied lock produced a false test pass'
         cats.always=True;cats.selected=2
         for size in range(4):
             cats.size=size
@@ -416,7 +474,33 @@ def main():
             for frame in range(4):
                 cats.groom.row=row;cats.groom.frame=frame;assert not cats.groom.grab().isNull()
         cats.pause(True);cats.step();assert all(not p.isVisible() for p in cats.pets)
-        cats.close();print('PASS: Linux render, all poses, sizes, play and pause');return 0
+        cats.close()
+        with tempfile.TemporaryDirectory() as directory:
+            config=Path(directory)/'settings.json'
+            config.write_text(json.dumps(dict(cat=2,size=1,always=True)))
+            renamed=Companions(app,True,config)
+            assert renamed.names==['Nero','Balder'],'legacy settings lost default names'
+            identities=[pet.atlas.cacheKey() for pet in renamed.pets]
+            renamed.set_name(0,'  Milo  ');renamed.set_name(1,'Luna')
+            renamed.step()
+            assert renamed.pets[0].name=='Milo' and renamed.pets[1].name=='Luna'
+            assert renamed.groom.name=='Milo og Luna'
+            assert 'Milo' in renamed.tray.toolTip() and 'Luna' in renamed.tray.toolTip()
+            assert identities==[pet.atlas.cacheKey() for pet in renamed.pets],'rename changed pet artwork'
+            from unittest.mock import patch
+            old_data=config.read_bytes()
+            with patch('os.replace',side_effect=OSError('simulated replacement failure')):
+                assert not renamed.set_name(0,'Not saved')
+            assert config.read_bytes()==old_data and renamed.names==['Milo','Luna'],'failed save changed saved preferences'
+            assert renamed.pets[0].name=='Milo' and renamed.last_save_error,'failed save changed visible name'
+            assert not list(config.parent.glob('.petroam-*.tmp')),'failed save left temporary files'
+            renamed.step()
+            renamed.close()
+            reloaded=Companions(app,True,config)
+            assert reloaded.names==['Milo','Luna'],'names did not survive restart'
+            assert (reloaded.selected,reloaded.size)==(2,1),'rename changed other preferences'
+            reloaded.close()
+        print('PASS: Linux render, all poses, sizes, play, pause and persistent independent pet names');return 0
     return app.exec_()
 
 

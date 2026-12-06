@@ -4,6 +4,13 @@ Start PetRoam.exe. Ingen installasjon eller administratorrettigheter trengs
 for ZIP-utgaven. PetRoam-installer med snarvei og avinstallering finnes også.
 Behold assets-mappen sammen med programmet.
 
+Høyreklikk ikonet ved klokka og velg Navn på dyrene for å gi hver katt et eget
+navn. Navnene lagres lokalt. Figur og størrelse byttes ikke ved navneendring.
+Tomme navn beholder forrige verdi; maks 24 tegn per navn.
+
+Programvaren leveres som den er, uten garanti, og brukes på eget ansvar.
+Ansvar fraskrives i den grad gjeldende lov tillater det. Se LICENSE.
+
 Høyreklikk katteikonet ved klokka. Windows kan legge det under pilen for
 skjulte ikoner. Dobbeltklikk ikonet eller trykk Ctrl+Alt+N for å starte/stoppe lek.
 

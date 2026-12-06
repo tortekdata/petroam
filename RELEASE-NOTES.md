@@ -1,16 +1,30 @@
-PetRoam v0.1.3 — installed version in the tray tooltip.
+PetRoam v0.1.4 — Arch Linux packages and your own pet names.
 
-Hover over the tray icon on Windows or Linux to see the installed app version, selected cats and play shortcut. The version comes from the running app metadata.
+Rename each pet independently from the tray menu. Names persist across restarts
+and appear in menu choices, labels and the version tooltip. Artwork and behavior
+identities remain unchanged. Older settings retain the default names. Long names
+are safely abbreviated where necessary. Failed saves keep the previous name and
+settings file intact and show a short error instead of silently losing data.
 
 Downloads:
-- Windows installer: `PetRoam-0.1.3-Setup.exe`
+- Windows installer: `PetRoam-0.1.4-Setup.exe`
 - Windows without installation: `PetRoam-Windows-portable.zip`
-- Debian/Ubuntu/Mint: `petroam_0.1.3_all.deb`
+- Debian/Ubuntu/Mint: `petroam_0.1.4_all.deb`
+- Arch Linux: `petroam-0.1.4-1-any.pkg.tar.zst`
+- Arch source package / PKGBUILD: `petroam-0.1.4-1.src.tar.gz`
 - Checksums: `SHA256SUMS.txt`
 
 The app, shortcuts, packages and GitHub project now use the name PetRoam.
 Windows upgrades retain the installer identity and existing settings. The
 Debian package replaces the earlier `nero-og-balder` package.
+
+Arch packages are built with makepkg as a regular user, then installed and
+smoke-tested in an Arch container before publication. Install the downloaded
+package with `sudo pacman -U ./petroam-0.1.4-1-any.pkg.tar.zst`. AUR publication
+is not configured. X11 and a tray host are needed for full Linux functionality.
+
+The README and About dialog state the no-warranty and liability disclaimer
+under the MIT license, subject to applicable law.
 
 Nero and Balder spend longer grooming: cleaning their face and paw, rubbing
 their head and ears with a paw, and licking their flank and belly. New poses,

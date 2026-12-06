@@ -1,0 +1,8 @@
+[Desktop Entry]
+Type=Application
+Name=PetRoam
+Comment=Desktop pet companions
+Exec=petroam
+Icon=petroam
+Terminal=false
+Categories=Game;Amusement;

@@ -39,16 +39,8 @@ Description: PetRoam desktop companions with Nero and Balder
  Animated cats with tray controls, pointer play, loafing and naps.
  Full idle detection and global shortcut require an X11 desktop session.
 '''.encode()
-desktop=b'''[Desktop Entry]
-Type=Application
-Name=PetRoam
-Comment=Desktop cat companions
-Exec=petroam
-Icon=petroam
-Terminal=false
-Categories=Game;Amusement;
-'''
-files=[('usr/bin/petroam',b'#!/bin/sh\nexec /usr/bin/python3 /usr/share/petroam/linux/petroam.py "$@"\n',0o755),
+desktop=(ROOT/'packaging/linux/petroam.desktop').read_text(encoding='utf-8').encode('utf-8')
+files=[('usr/bin/petroam',(ROOT/'packaging/linux/petroam').read_text(encoding='utf-8').encode('utf-8'),0o755),
        ('usr/share/petroam/linux/petroam.py',(ROOT/'linux/petroam.py').read_bytes(),0o644),
        ('usr/share/applications/petroam.desktop',desktop,0o644),
        ('usr/share/doc/petroam/copyright',(ROOT/'LICENSE').read_bytes(),0o644)]

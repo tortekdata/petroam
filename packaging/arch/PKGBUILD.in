@@ -1,0 +1,31 @@
+# Maintainer: tortekdata <74730701+tortekdata@users.noreply.github.com>
+pkgname=petroam
+pkgver=@VERSION@
+pkgrel=1
+pkgdesc='Desktop pet companions with Nero and Balder'
+arch=('any')
+url='https://github.com/tortekdata/petroam'
+license=('MIT')
+depends=('python' 'python-pyqt5' 'libx11' 'libxss')
+checkdepends=('python-pillow' 'xorg-server-xvfb' 'xorg-xauth')
+source=("$pkgname-$pkgver.tar.gz")
+sha256sums=('@SOURCE_SHA256@')
+
+check() {
+  cd "$srcdir/$pkgname-$pkgver"
+  python tests/check_artwork.py
+  python tests/check_behavior.py
+  xvfb-run -a python linux/petroam.py --smoke-test
+}
+
+package() {
+  cd "$srcdir/$pkgname-$pkgver"
+  install -Dm755 packaging/linux/petroam "$pkgdir/usr/bin/petroam"
+  install -Dm644 linux/petroam.py "$pkgdir/usr/share/petroam/linux/petroam.py"
+  for asset in nero.png balder.png grooming.png size.csv; do
+    install -Dm644 "assets/$asset" "$pkgdir/usr/share/petroam/assets/$asset"
+  done
+  install -Dm644 assets/tray-nero.png "$pkgdir/usr/share/icons/hicolor/128x128/apps/petroam.png"
+  install -Dm644 packaging/linux/petroam.desktop "$pkgdir/usr/share/applications/petroam.desktop"
+  install -Dm644 LICENSE "$pkgdir/usr/share/licenses/petroam/LICENSE"
+}
