@@ -1,5 +1,5 @@
 #ifndef AppVersion
-  #define AppVersion "0.1.0"
+  #define AppVersion "0.1.1"
 #endif
 [Setup]
 AppId={{56EBC9E1-C32B-4B4D-9DDE-760AC2AF2585}
@@ -27,6 +27,7 @@ Name: desktopicon; Description: "Lag snarvei på skrivebordet"; Flags: unchecked
 [Files]
 Source: "..\NeroDesktop.exe"; DestDir: "{app}"; Flags: ignoreversion
 Source: "..\assets\*.png"; DestDir: "{app}\assets"; Flags: ignoreversion
+Source: "..\assets\*.csv"; DestDir: "{app}\assets"; Flags: ignoreversion
 Source: "..\LICENSE"; DestDir: "{app}"; Flags: ignoreversion
 Source: "..\LES-MEG.txt"; DestDir: "{app}"; Flags: ignoreversion
 [Icons]

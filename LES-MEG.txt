@@ -26,6 +26,13 @@ og sammenkrøllet søvn. Ved Begge kan de ta en lekejakt eller stelle sammen.
 De har også en egen felles animasjon der de slikker hverandre på hodet.
 Hvileblink varer ca. 240 ms med 6–12 sekunders mellomrom.
 
+Fra versjon 0.1.1 har hver katt egen rytme, aktivitetstid, animasjonsklokke,
+bevegelsestempo og reaksjon under lek. De møtes bare av og til, og sovende
+katter får være i fred. De bremser før de stopper, og går via en sittende
+positur før de legger seg. Positurskifter tones gradvis over ca. 0,4 sekunder.
+I 2D matcher synlig kroppshøyde i tilsvarende positurer. Proporsjonene beholdes.
+Forskjellige positurer, som loaf og stående, vil naturlig ha forskjellig høyde.
+
 Laser endrer den vanlige Windows-pilen midlertidig. Tekstmarkør og andre
 spesialpekere beholder Windows-utseendet. Avslutt lek eller appen for å
 gjenopprette vanlig peker. En separat vaktprosess gjenoppretter pekeren hvis

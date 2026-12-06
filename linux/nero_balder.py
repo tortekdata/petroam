@@ -7,13 +7,53 @@ import os
 from pathlib import Path
 import random
 import sys
-from PyQt5.QtCore import Qt, QTimer, QPoint, QLockFile
+from PyQt5.QtCore import Qt, QTimer, QPoint, QLockFile, QRectF
 from PyQt5.QtGui import QPixmap, QPainter, QIcon, QCursor, QColor
 from PyQt5.QtWidgets import QApplication, QWidget, QSystemTrayIcon, QMenu, QActionGroup
 
 ROOT = Path(__file__).resolve().parent.parent
 ASSETS = ROOT / 'assets'
 COUNTS = [6, 8, 8, 4, 5, 8, 6, 6, 6, 8, 8, 4, 4, 4]
+
+
+class CatBehavior:
+    def __init__(self, seed=None):
+        self.random=random.Random(seed)
+        self.walk_speed=self.random.uniform(1.25,2.7)
+        self.run_speed=self.random.uniform(5,9)
+        self.animation_rate=self.random.uniform(0.8,1.2)
+        self.animation_clock=self.random.randrange(200)
+        self.clock=0;self.state=self.random.randrange(6)
+        self.until=self.duration(self.state);self.settle=0
+        self.motion_speed=0.0
+        self.next_react=0;self.play_target=(0,0)
+        self.pause_until=0;self.next_pause=self.random.randrange(125,350)
+
+    def duration(self,state):
+        low,high={3:(1000,3000),4:(500,1500),5:(400,1200),1:(80,260)}.get(state,(150,450))
+        return self.random.randrange(low,high)
+
+    def frame(self,duration,count):return (int(self.animation_clock)//duration)%count
+
+    def advance(self):
+        self.clock+=1;self.animation_clock+=self.animation_rate
+
+    def activity(self):
+        if self.settle:self.settle-=1
+        if self.clock<self.until:return False
+        previous=self.state;self.state=self.random.randrange(6)
+        self.settle=12 if previous==1 and self.state!=1 else 10 if previous>=3 and self.state==1 else 0
+        self.until=self.clock+self.duration(self.state)+self.settle
+        return True
+
+    @property
+    def effective_state(self):return (1 if self.settle>6 and self.state!=1 else 0) if self.settle else self.state
+
+    def watches(self):
+        if self.clock>=self.next_pause:
+            self.pause_until=self.clock+self.random.randrange(12,45)
+            self.next_pause=self.clock+self.random.randrange(150,450)
+        return self.clock<self.pause_until
 
 
 class X11:
@@ -97,9 +137,13 @@ class Pet(QWidget):
         self.setWindowTitle(name)
         self.name, self.atlas = name, atlas
         self.cell_width=192
+        self.pose_rects=None
+        self.behavior=CatBehavior()
+        self.trail=[]
+        self.drawn_row=None;self.drawn_frame=0;self.fade=1.0
         self.row = self.frame = 0
         self.depth = self.target_depth = 1.0
-        self.state, self.until, self.next_blink, self.blink_start = 0, 0, 0, -10
+        self.next_blink,self.blink_start=0,-10
         area = QApplication.primaryScreen().availableGeometry()
         self.xpos, self.ypos, self.target = area.left() + 100 + offset, area.bottom() - 190, area.left() + 250 + offset
         self.resize_pet(144)
@@ -107,10 +151,27 @@ class Pet(QWidget):
     def resize_pet(self, width):
         self.resize(width, round(width * 208 / 192) + 18)
 
+    def draw_pose(self,p,row,frame):
+        if self.pose_rects:
+            x,y,w,h=self.pose_rects[row]
+            dest=QRectF(x*self.width()/192,y*(self.height()-18)/208,w*self.width()/192,h*(self.height()-18)/208)
+        else:dest=QRectF(0,0,self.width(),self.height()-18)
+        p.drawPixmap(dest,self.atlas,QRectF(frame*self.cell_width,row*208,self.cell_width,208))
+
     def paintEvent(self, event):
         p = QPainter(self)
         p.setRenderHint(QPainter.SmoothPixmapTransform)
-        p.drawPixmap(0, 0, self.width(), self.height()-18, self.atlas, self.frame*self.cell_width, self.row*208, self.cell_width, 208)
+        group=lambda row:1 if row==2 else row
+        if self.drawn_row is not None and group(self.drawn_row)!=group(self.row):
+            self.fade_row,self.fade_frame=self.drawn_row,self.drawn_frame;self.fade=0.0
+        self.fade=min(1.0,self.fade+0.10)
+        if self.fade<1:
+            p.setOpacity(1-self.fade)
+            self.draw_pose(p,self.fade_row,self.fade_frame)
+        p.setOpacity(self.fade)
+        self.draw_pose(p,self.row,self.frame)
+        self.drawn_row,self.drawn_frame=self.row,self.frame
+        p.setOpacity(1)
         p.setPen(Qt.white)
         p.fillRect(0, self.height()-18, self.width(), 18, QColor(25, 25, 30, 180))
         p.drawText(0, self.height()-18, self.width(), 18, Qt.AlignCenter, self.name)
@@ -148,11 +209,18 @@ class Companions:
             except (OSError, ValueError, KeyError, TypeError):
                 pass
         self.play = self.paused = self.laser_enabled = False
-        self.pair, self.pair_until, self.pair_next = 0, 0, 450
+        self.pair,self.pair_until,self.pair_next=0,0,1500
+        self.pair_leader,self.pair_lag,self.both_were_active=0,12,False
         self.x11 = X11()
         if not self.x11.display:
             self.always = True
         self.pets = [Pet(name, QPixmap(str(ASSETS/file)), i*200) for i, (name, file) in enumerate([('Nero','nero.png'), ('Balder','balder.png')])]
+        metrics=[[int(value) for value in line.split(',')] for line in (ASSETS/'size.csv').read_text().splitlines()]
+        for i,pet in enumerate(self.pets):
+            pet.pose_rects={}
+            for values in metrics:
+                row=values[0];x,y,w,h=values[1+i*4:5+i*4];scale=values[9]/h
+                pet.pose_rects[row]=(96-(x+w/2)*scale,196-(y+h)*scale,192*scale,208*scale)
         for pet in self.pets:
             if pet.atlas.isNull() or pet.atlas.width()!=1536 or pet.atlas.height()<2912:
                 raise RuntimeError('Missing or invalid cat atlas: '+pet.name)
@@ -221,13 +289,24 @@ class Companions:
             self.shown_icon=(self.selected,index)
         self.laser.setVisible(visible and self.play and self.laser_enabled)
         if self.laser.isVisible(): self.laser.move(point.x()-8, point.y()-8)
-        if visible and self.selected==2 and not self.play and self.tick>=self.pair_next:
-            self.pair=random.choice((1,2)); self.pair_until=self.tick+220; self.pair_next=self.tick+random.randint(600,1000)
-        if self.tick>=self.pair_until or self.play: self.pair=0
+        both_active=visible and self.selected==2 and not self.play
+        if both_active and not self.both_were_active:self.pair_next=self.tick+random.randrange(1500,3000)
+        self.both_were_active=both_active
+        if self.pair and (self.tick>=self.pair_until or not both_active):
+            self.pair=0;self.pair_next=self.tick+random.randrange(1500,4500)
+        if both_active and not self.pair and self.tick>=self.pair_next:
+            left,right=self.pets
+            nearby=abs(left.xpos-right.xpos)<450 and abs(left.ypos-right.ypos)<250
+            awake=all(p.behavior.state!=3 and not p.behavior.settle for p in self.pets)
+            if nearby and awake and random.random()<0.6:
+                self.pair=random.choice((1,2));self.pair_leader=random.randrange(2);self.pair_lag=random.randrange(8,21)
+                self.pair_until=self.tick+random.randrange(100,170)
+            else:self.pair_next=self.tick+random.randrange(500,1125)
         for i, pet in enumerate(self.pets):
             enabled=visible and self.selected in (i,2)
             pet.setVisible(enabled and not (self.pair==1 and self.groom.isVisible()))
             if not enabled: continue
+            behavior=pet.behavior;behavior.advance()
             screen=QApplication.screenAt(point if self.play else QPoint(round(pet.xpos),round(pet.ypos))) or QApplication.primaryScreen()
             area=screen.availableGeometry()
             if self.size==3:
@@ -238,34 +317,46 @@ class Companions:
             else: width=(96,144,216)[self.size]
             pet.resize_pet(width)
             if self.play:
-                tx=max(area.left(),min(area.right()-pet.width(),point.x()-pet.width()/2+(-25 if i==0 else 55)))
-                ty=max(area.top(),min(area.bottom()-pet.height(),point.y()-pet.height()/2))
-                self.move_toward(pet,tx,ty,10)
+                if behavior.clock>=behavior.next_react:
+                    behavior.play_target=(max(area.left(),min(area.right()-pet.width(),point.x()-pet.width()/2+math.sin(behavior.animation_clock*0.035)*30)),max(area.top(),min(area.bottom()-pet.height(),point.y()-pet.height()/2)))
+                    behavior.next_react=behavior.clock+behavior.random.randrange(3,11)
+                if behavior.watches():pet.row=pet.frame=0;behavior.motion_speed*=0.65
+                else:
+                    tx,ty=behavior.play_target
+                    if math.hypot(tx-pet.xpos,ty-pet.ypos)>12:self.move_toward(pet,tx,ty,behavior.run_speed)
+                    else:pet.row=4;pet.frame=behavior.frame(4,5)
             else:
-                if self.tick>=pet.until:
-                    pet.state=random.randrange(6);pet.until=self.tick+random.randint(150,350)
-                    pet.target=random.uniform(area.left(),max(area.left(),area.right()-pet.width()))
-                    if self.size==3 and pet.state==1:pet.target_depth=random.random()
+                if self.pair:behavior.until+=1
+                elif behavior.activity():
+                    if behavior.state==1:
+                        pet.target=behavior.random.uniform(area.left(),max(area.left(),area.right()-pet.width()))
+                        if self.size==3:pet.target_depth=behavior.random.random()
+                    elif self.size==3:pet.target_depth=pet.depth
+                state=behavior.effective_state
                 floor=area.top()+area.height()*(0.3+0.7*pet.depth)-pet.height() if self.size==3 else area.bottom()-pet.height()
                 pet.ypos+=(floor-pet.ypos)*0.15
                 if self.pair:
-                    lead=self.pets[0]
-                    tx=area.left()+area.width()*0.5-pet.width()+(i*pet.width()*0.65) if self.pair==1 else (area.left()+area.width()*(0.25 if (self.tick//80)%2 else 0.75) if i==0 else lead.xpos-pet.width()*0.65)
-                    self.move_toward(pet,tx,floor,3 if self.pair==1 else 5)
-                    if self.pair==1 and abs(pet.xpos-tx)<12:pet.row=7;pet.frame=(self.tick//5)%6
-                elif pet.state==1 and (abs(pet.target-pet.xpos)>3 or abs(pet.target_depth-pet.depth)>0.025):
-                    self.move_toward(pet,pet.target,floor,2)
-                elif pet.state in (2,3,4,5):
-                    pet.row={2:7,3:13,4:11,5:12}[pet.state];pet.frame=(self.tick//(12 if pet.state>=3 else 5))%COUNTS[pet.row]
+                    lead=self.pets[self.pair_leader]
+                    follow=lead.trail[-1-self.pair_lag] if len(lead.trail)>self.pair_lag else (lead.xpos,lead.ypos)
+                    tx=(self.pets[0].xpos+self.pets[1].xpos)/2+(-0.325 if i==0 else 0.325)*pet.width() if self.pair==1 else (area.left()+area.width()*(0.25 if (self.tick//100)%2 else 0.75) if i==self.pair_leader else follow[0])
+                    tx=max(area.left(),min(area.right()-pet.width(),tx))
+                    self.move_toward(pet,tx,floor,behavior.walk_speed if self.pair==1 else behavior.run_speed*0.65)
+                    if self.pair==1 and abs(pet.xpos-tx)<12:pet.row=7 if i==(self.tick//75)%2 else 0;pet.frame=behavior.frame(5,6) if pet.row==7 else 0
+                elif state==1 and (abs(pet.target-pet.xpos)>3 or abs(pet.target_depth-pet.depth)>0.025):
+                    coast=(behavior.settle-6)/6 if behavior.settle>6 else 1
+                    self.move_toward(pet,pet.target,floor,behavior.walk_speed*coast)
+                elif state in (2,3,4,5):
+                    pet.row={2:7,3:13,4:11,5:12}[state];pet.frame=behavior.frame(12 if state>=3 else 5,COUNTS[pet.row])
                 else:
                     pet.row=pet.frame=0
-                    if not pet.next_blink:pet.next_blink=self.tick+random.randint(150,300)
-                    if self.tick>=pet.next_blink:pet.blink_start=self.tick;pet.next_blink=self.tick+random.randint(150,300)
-                    elapsed=self.tick-pet.blink_start
+                    if not pet.next_blink:pet.next_blink=behavior.clock+behavior.random.randrange(150,300)
+                    if behavior.clock>=pet.next_blink:pet.blink_start=behavior.clock;pet.next_blink=behavior.clock+behavior.random.randrange(150,300)
+                    elapsed=behavior.clock-pet.blink_start
                     if 0<=elapsed<6:pet.frame=(1,2,3,3,4,5)[elapsed]
             pet.xpos=max(area.left(),min(area.right()-pet.width(),pet.xpos))
             pet.ypos=max(area.top(),min(area.bottom()-pet.height(),pet.ypos))
             pet.move(round(pet.xpos),round(pet.ypos));pet.update()
+            pet.trail.append((pet.xpos,pet.ypos));pet.trail=pet.trail[-32:]
         left,right=self.pets
         together=visible and not self.play and self.selected==2 and self.pair==1 and abs(abs(right.xpos-left.xpos)-left.width()*0.65)<22 and abs(right.ypos-left.ypos)<24
         self.groom.setVisible(together)
@@ -277,10 +368,13 @@ class Companions:
 
     def move_toward(self, pet, tx, ty, speed):
         dx,dy=tx-pet.xpos,ty-pet.ypos;dist=math.hypot(dx,dy)
+        behavior=pet.behavior
+        desired=speed*min(1,dist/65)
+        behavior.motion_speed+=(desired-behavior.motion_speed)*0.20
         if dist>3:
-            step=min(speed,dist);pet.xpos+=dx/dist*step;pet.ypos+=dy/dist*step
-            pet.row=1 if dx>=0 else 2;pet.frame=(self.tick//3)%8
-        else:pet.row=0;pet.frame=0
+            step=min(max(0.12,behavior.motion_speed),dist);pet.xpos+=dx/dist*step;pet.ypos+=dy/dist*step
+            pet.row=1 if dx>=0 else 2;pet.frame=behavior.frame(3,8)
+        else:behavior.motion_speed*=0.6;pet.row=0;pet.frame=0
 
     def close(self):
         self.timer.stop();self.tray.hide();self.laser.close()

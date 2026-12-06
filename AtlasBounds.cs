@@ -2,6 +2,11 @@ using System;
 using System.Drawing;
 using System.Collections.Generic;
 public static class AtlasBounds {
+ public static Rectangle MeasureRow(Bitmap b,int row,int count) {
+  int minX=192,maxX=-1,minY=208,maxY=-1;
+  for(int frame=0;frame<count;frame++)for(int y=0;y<208;y++)for(int x=0;x<192;x++)if(b.GetPixel(frame*192+x,row*208+y).A>=100){minX=Math.Min(minX,x);maxX=Math.Max(maxX,x);minY=Math.Min(minY,y);maxY=Math.Max(maxY,y);}
+  if(maxX<0)throw new Exception("Empty animation row");return Rectangle.FromLTRB(minX,minY,maxX+1,maxY+1);
+ }
  public static Rectangle[] Find(Bitmap b) {
   int w=b.Width,h=b.Height;bool[] seen=new bool[w*h];int[] queue=new int[w*h];List<Rectangle> result=new List<Rectangle>();
   for(int y=0;y<h;y++)for(int x=0;x<w;x++) {

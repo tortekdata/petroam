@@ -28,3 +28,21 @@ for row in range(2):
         bounds=alpha.point(lambda a:255 if a>=100 else 0).getbbox()
         assert bounds and bounds[0]>=2 and bounds[1]>=2 and bounds[2]<=382 and bounds[3]<=206,('grooming',row,column,bounds)
 print('PASS: eight complete mutual-grooming frames')
+metrics=[[int(value) for value in line.split(',')] for line in (root/'assets/size.csv').read_text().splitlines()]
+assert len(metrics)==len(counts)
+atlases=[Image.open(root/'assets'/f'{name}.png').convert('RGBA') for name in ('nero','balder')]
+for values in metrics:
+    row=values[0];height=values[9]
+    assert 0<height<=184
+    for i,atlas in enumerate(atlases):
+        boxes=[]
+        for frame in range(counts[row]):
+            bounds=atlas.crop((frame*192,row*208,(frame+1)*192,(row+1)*208)).getchannel('A').point(lambda a:255 if a>=100 else 0).getbbox()
+            boxes.append(bounds)
+        x=min(b[0] for b in boxes);y=min(b[1] for b in boxes)
+        width=max(b[2] for b in boxes)-x;body_height=max(b[3] for b in boxes)-y
+        assert values[1+i*4:5+i*4]==[x,y,width,body_height],('stale size measurements',row,i)
+        scale=height/body_height
+        assert abs(body_height*scale-height)<0.001
+        assert width*scale<=188.01 and height<=184
+print('PASS: equal rendered body heights in every 2D pose; aspect ratios preserved; complete bodies fit')

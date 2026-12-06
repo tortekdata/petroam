@@ -7,6 +7,22 @@ using System.Runtime.InteropServices;
 using System.Diagnostics;
 using System.IO;
 using System.Threading;
+using System.Collections.Generic;
+
+// Each cat owns its decisions, animation clock and movement profile.
+class CatBehavior {
+ public readonly Random Random; public int Clock,State,Until,Settle,NextReact,PauseUntil,NextPause;
+ public double AnimationClock; public float WalkSpeed,RunSpeed,MotionSpeed; public PointF PlayTarget;
+ readonly double animationRate;
+ public CatBehavior(int seed){Random=new Random(seed);WalkSpeed=1.25f+(float)Random.NextDouble()*1.45f;RunSpeed=5+(float)Random.NextDouble()*4;animationRate=0.80+Random.NextDouble()*0.40;AnimationClock=Random.Next(200);State=Random.Next(6);Until=Duration(State);NextPause=Random.Next(125,350);}
+ int Duration(int state){return state==3?Random.Next(1000,3000):state==4?Random.Next(500,1500):state==5?Random.Next(400,1200):state==1?Random.Next(80,260):Random.Next(150,450);}
+ public int Frame(int duration,int count){return ((int)AnimationClock/duration)%count;}
+ public int EffectiveState {get{return Settle>0?(Settle>6&&State!=1?1:0):State;}}
+ public bool Awake {get{return State!=3&&Settle==0;}}
+ public void Tick(){Clock++;AnimationClock+=animationRate;}
+ public bool AdvanceActivity(){if(Settle>0)Settle--;if(Clock<Until)return false;int previous=State;State=Random.Next(6);Settle=previous==1&&State!=1?12:previous>=3&&State==1?10:0;Until=Clock+Duration(State)+Settle;return true;}
+ public bool WatchesDuringPlay(){if(Clock>=NextPause){PauseUntil=Clock+Random.Next(12,45);NextPause=Clock+Random.Next(150,450);}return Clock<PauseUntil;}
+}
 
 static class Native {
  [StructLayout(LayoutKind.Sequential)] public struct LastInput { public uint size,time; }
@@ -39,18 +55,28 @@ static class Native {
 
 class PetWindow:Form {
  public float X,Y,Depth=1,TargetDepth=1; public int Row,Frame,NextBlink,BlinkStart=-1,CellWidth=192; public bool Balder,PairScene; public string Activity="";
+ public readonly CatBehavior Behavior; public readonly Queue<PointF> Trail=new Queue<PointF>();
+ int drawnRow=-1,drawnFrame,fadeRow,fadeFrame; float fade=1;
+ RectangleF[] poseRects;
+ public float TransitionProgress {get{return fade;}}
  Bitmap atlas; public PetWindow(Bitmap a,bool balder,int offset) {
-  atlas=a;Balder=balder;Text=balder?"Balder":"Nero";FormBorderStyle=FormBorderStyle.None;ShowInTaskbar=false;TopMost=true;Size=new Size(144,174);
+  atlas=a;Balder=balder;Behavior=new CatBehavior(Guid.NewGuid().GetHashCode());Text=balder?"Balder":"Nero";FormBorderStyle=FormBorderStyle.None;ShowInTaskbar=false;TopMost=true;Size=new Size(144,174);
   Rectangle w=Screen.PrimaryScreen.WorkingArea; X=w.Left+100+offset;Y=w.Bottom-Height;
  }
  protected override bool ShowWithoutActivation {get{return true;}}
  protected override CreateParams CreateParams {get{CreateParams p=base.CreateParams;p.ExStyle|=0x80000|0x20|0x80|0x8000000;return p;}}
+ static int PoseGroup(int row){return row==2?1:row;}
+ public void MatchBodySize(string[] metrics,int cat){poseRects=new RectangleF[14];foreach(string line in metrics){string[] parts=line.Split(',');int row=int.Parse(parts[0]),start=1+cat*4;float x=int.Parse(parts[start]),y=int.Parse(parts[start+1]),w=int.Parse(parts[start+2]),h=int.Parse(parts[start+3]),height=int.Parse(parts[9]);float scale=height/h;poseRects[row]=new RectangleF(96-(x+w/2)*scale,196-(y+h)*scale,192*scale,208*scale);}}
+ void DrawPose(Graphics g,Rectangle dest,int row,int frame,float opacity){if(poseRects!=null){RectangleF logical=poseRects[row];dest=Rectangle.Round(new RectangleF(dest.X+logical.X*dest.Width/192f,dest.Y+logical.Y*dest.Height/208f,logical.Width*dest.Width/192f,logical.Height*dest.Height/208f));}using(ImageAttributes attributes=new ImageAttributes()){ColorMatrix matrix=new ColorMatrix();matrix.Matrix33=opacity;attributes.SetColorMatrix(matrix);g.DrawImage(atlas,dest,frame*CellWidth,row*208,CellWidth,208,GraphicsUnit.Pixel,attributes);}}
  public void Render() {
   using(Bitmap frame=new Bitmap(Width,Height,PixelFormat.Format32bppArgb)) {
    using(Graphics g=Graphics.FromImage(frame)) {
     g.InterpolationMode=InterpolationMode.HighQualityBicubic;
     int bodyHeight=Height-18;
-    g.DrawImage(atlas,new Rectangle(0,0,Width,bodyHeight),new Rectangle(Frame*CellWidth,Row*208,CellWidth,208),GraphicsUnit.Pixel);
+    if(drawnRow>=0&&PoseGroup(drawnRow)!=PoseGroup(Row)){fadeRow=drawnRow;fadeFrame=drawnFrame;fade=0;}
+    fade=Math.Min(1,fade+0.10f);Rectangle dest=new Rectangle(0,0,Width,bodyHeight);
+    if(fade<1)DrawPose(g,dest,fadeRow,fadeFrame,1-fade);DrawPose(g,dest,Row,Frame,fade);
+    drawnRow=Row;drawnFrame=Frame;
     using(Font f=new Font("Segoe UI",8)) using(Brush background=new SolidBrush(Color.FromArgb(180,25,25,30))) { string label=PairScene?"Nero og Balder":Balder?"Balder":"Nero";SizeF s=g.MeasureString(label,f);g.FillRectangle(background,(Width-s.Width)/2,bodyHeight,s.Width,17);g.DrawString(label,f,Brushes.White,(Width-s.Width)/2,bodyHeight); }
     if(Activity=="Sover") {g.DrawString("z z Z",SystemFonts.CaptionFont,Brushes.LightSkyBlue,90,12);}
    }
@@ -68,7 +94,7 @@ class Cats:ApplicationContext {
   public void Dispose(){Native.UnregisterHotKey(Handle,1);DestroyHandle();}
  }
  NotifyIcon tray; Bitmap atlas,balderAtlas,groomAtlas; Icon icon,balderIcon; int shownIcon=-1; PetWindow[] cats; PetWindow groomScene; System.Windows.Forms.Timer timer; Hotkeys hotkeys; Random random=new Random();
- bool play,laser,paused,always; int selected=0,tick,sizeIndex=1,pair=0,pairUntil=0,pairNext=450; int[] states={0,0},until={0,0}; float[] targets={200,450}; ToolStripMenuItem[] sizes;
+ bool play,laser,paused,always,bothWereActive; int selected=0,tick,sizeIndex=1,pair=0,pairUntil=0,pairNext=1500,pairLeader=0,pairLag=12; float[] targets={200,450}; ToolStripMenuItem[] sizes;
  ToolStripMenuItem playItem,laserItem,pauseItem,alwaysItem;ToolStripMenuItem[] choices;
  string settings=Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),"NeroDesktop","settings.txt");
  public Cats(){
@@ -78,6 +104,7 @@ class Cats:ApplicationContext {
   if(balderAtlas.Width!=1536 || balderAtlas.Height!=2912)throw new Exception("Balder-bildet har feil størrelse.");
   try {string[] s=File.ReadAllLines(settings);selected=Math.Max(0,Math.Min(2,int.Parse(s[0])));always=bool.Parse(s[1]);if(s.Length>2)sizeIndex=Math.Max(0,Math.Min(3,int.Parse(s[2])));}catch{}
   cats=new[]{new PetWindow(atlas,false,0),new PetWindow(balderAtlas,true,200)};
+  string[] metrics=File.ReadAllLines(Path.Combine(AppDomain.CurrentDomain.BaseDirectory,"assets","size.csv"));for(int i=0;i<cats.Length;i++)cats[i].MatchBodySize(metrics,i);
   groomAtlas=new Bitmap(Path.Combine(AppDomain.CurrentDomain.BaseDirectory,"assets","grooming.png"));
   groomScene=new PetWindow(groomAtlas,false,0);groomScene.CellWidth=384;groomScene.PairScene=true;
   // A face crop fills the small notification-area slot better than the whole cat.
@@ -121,38 +148,47 @@ class Cats:ApplicationContext {
  void RefreshMenu(){for(int i=0;i<3;i++)choices[i].Checked=selected==i;for(int i=0;i<4;i++)sizes[i].Checked=sizeIndex==i;playItem.Checked=play;laserItem.Checked=laser;pauseItem.Checked=paused;alwaysItem.Checked=always;shownIcon=-1;UpdateTrayIcon();}
  void ApplyCursor(){Native.Restore();if(play&&laser){try{Native.Laser();}catch(Exception e){laser=false;MessageBox.Show(e.Message);}}}
  void Toggle(){play=!play;paused=false;ApplyCursor();RefreshMenu();}
- void MoveToward(PetWindow cat,float tx,float ty,float speed){float dx=tx-cat.X,dy=ty-cat.Y;double distance=Math.Sqrt(dx*dx+dy*dy);if(distance>3){float step=(float)Math.Min(speed,distance);cat.X+=(float)(dx/distance*step);cat.Y+=(float)(dy/distance*step);cat.Row=dx>=0?1:2;cat.Frame=(tick/3)%8;}else{cat.Row=0;cat.Frame=0;}}
+ void MoveToward(PetWindow cat,float tx,float ty,float speed){float dx=tx-cat.X,dy=ty-cat.Y;double distance=Math.Sqrt(dx*dx+dy*dy);float desired=speed*(float)Math.Min(1,distance/65);cat.Behavior.MotionSpeed+=(desired-cat.Behavior.MotionSpeed)*0.20f;if(distance>3){float step=(float)Math.Min(Math.Max(0.12f,cat.Behavior.MotionSpeed),distance);cat.X+=(float)(dx/distance*step);cat.Y+=(float)(dy/distance*step);cat.Row=dx>=0?1:2;cat.Frame=cat.Behavior.Frame(3,8);}else{cat.Behavior.MotionSpeed*=0.6f;cat.Row=0;cat.Frame=0;}}
  void Step(object sender,EventArgs e){
   tick++;UpdateTrayIcon();Native.LastInput input=new Native.LastInput();input.size=(uint)Marshal.SizeOf(input);bool idle=Native.GetLastInputInfo(ref input)&&unchecked((uint)Environment.TickCount-input.time)>=60000;
-  if(!paused&&!play&&selected==2&&(always||idle)&&tick>=pairNext){pair=random.Next(1,3);pairUntil=tick+220;pairNext=tick+random.Next(600,1000);}
-  if(tick>=pairUntil||play||selected!=2)pair=0;
+  bool bothActive=!paused&&!play&&selected==2&&(always||idle);
+  if(bothActive&&!bothWereActive)pairNext=tick+random.Next(1500,3000);bothWereActive=bothActive;
+  if(pair!=0&&(tick>=pairUntil||!bothActive)){pair=0;pairNext=tick+random.Next(1500,4500);}
+  if(bothActive&&pair==0&&tick>=pairNext){bool nearby=Math.Abs(cats[0].X-cats[1].X)<450&&Math.Abs(cats[0].Y-cats[1].Y)<250;if(nearby&&cats[0].Behavior.Awake&&cats[1].Behavior.Awake&&random.NextDouble()<0.6){pair=random.Next(1,3);pairLeader=random.Next(2);pairLag=random.Next(8,21);pairUntil=tick+random.Next(100,170);}else pairNext=tick+random.Next(500,1125);}
   for(int i=0;i<2;i++) {
    PetWindow cat=cats[i];bool visible=!paused&&(always||play||idle)&&(selected==2||selected==i);
    if(!visible){cat.Hide();continue;}if(!cat.Visible&&(pair!=1||!groomScene.Visible))cat.Show();
+   CatBehavior behavior=cat.Behavior;behavior.Tick();
    Rectangle w=Screen.FromPoint(new Point((int)cat.X+cat.Width/2,(int)cat.Y+cat.Height/2)).WorkingArea;
    if(sizeIndex==3){if(play){Rectangle pointerArea=Screen.FromPoint(Cursor.Position).WorkingArea;cat.TargetDepth=Math.Max(0,Math.Min(1,(Cursor.Position.Y-pointerArea.Top)/(float)Math.Max(1,pointerArea.Height)));}if(pair!=0)cat.TargetDepth=cats[0].TargetDepth;cat.Depth+=(cat.TargetDepth-cat.Depth)*0.018f;ResizePet(cat,DepthWidth(cat.Depth));}
-   if(play){Point p=Cursor.Position;Rectangle area=Screen.FromPoint(p).WorkingArea;float tx=Math.Max(area.Left,Math.Min(area.Right-cat.Width,p.X-cat.Width/2+(i==1?55:-25)));float ty=Math.Max(area.Top,Math.Min(area.Bottom-cat.Height,p.Y-cat.Height/2));
-    float dx=tx-cat.X,dy=ty-cat.Y;double dist=Math.Sqrt(dx*dx+dy*dy);if(dist>12){float step=(float)Math.Min(10,dist);cat.X+=(float)(dx/dist*step);cat.Y+=(float)(dy/dist*step);cat.Row=dx>=0?1:2;cat.Frame=(tick/3)%8;cat.Activity="Leker";}else{cat.Row=4;cat.Frame=(tick/4)%5;cat.Activity="Leker";}
+   if(play){Point p=Cursor.Position;Rectangle area=Screen.FromPoint(p).WorkingArea;
+    if(behavior.Clock>=behavior.NextReact){behavior.PlayTarget=new PointF(Math.Max(area.Left,Math.Min(area.Right-cat.Width,p.X-cat.Width/2+(float)Math.Sin(behavior.AnimationClock*0.035)*30)),Math.Max(area.Top,Math.Min(area.Bottom-cat.Height,p.Y-cat.Height/2)));behavior.NextReact=behavior.Clock+behavior.Random.Next(3,11);}
+    if(behavior.WatchesDuringPlay()){cat.Row=0;cat.Frame=0;cat.Activity="Ser på leken";behavior.MotionSpeed*=0.65f;}
+    else{float dx=behavior.PlayTarget.X-cat.X,dy=behavior.PlayTarget.Y-cat.Y;if(dx*dx+dy*dy>144)MoveToward(cat,behavior.PlayTarget.X,behavior.PlayTarget.Y,behavior.RunSpeed);else{cat.Row=4;cat.Frame=behavior.Frame(4,5);}cat.Activity="Leker";}
    }else{
     float floor=sizeIndex==3?w.Top+w.Height*(0.30f+0.70f*cat.Depth)-cat.Height:w.Bottom-cat.Height;
     cat.Y+=(floor-cat.Y)*0.15f;
-    if(tick>=until[i]){states[i]=random.Next(6);until[i]=tick+random.Next(150,350);targets[i]=random.Next(w.Left,Math.Max(w.Left+1,w.Right-cat.Width));if(sizeIndex==3&&states[i]==1)cat.TargetDepth=(float)random.NextDouble();}
-    int state=states[i];if((state==1 && Math.Abs(targets[i]-cat.X)>3)||(sizeIndex==3&&Math.Abs(cat.TargetDepth-cat.Depth)>0.025f)){cat.Row=targets[i]>cat.X?1:2;if(Math.Abs(targets[i]-cat.X)>3)cat.X+=targets[i]>cat.X?2:-2;cat.Frame=(tick/3)%8;cat.Activity="Vandrer";}
-    else if(state==2){cat.Row=7;cat.Frame=(tick/5)%6;cat.Activity="Vasker seg";}
-    else if(state>=3){cat.Row=state==3?13:state==4?11:12;cat.Frame=(tick/12)%4;cat.Activity=state==3?"Sover":state==4?"Loaf":"Ligger";}
+    bool changed=false;if(pair==0)changed=behavior.AdvanceActivity();else behavior.Until++;
+    if(changed&&behavior.State==1){targets[i]=w.Left+(float)behavior.Random.NextDouble()*Math.Max(1,w.Width-cat.Width);if(sizeIndex==3)cat.TargetDepth=(float)behavior.Random.NextDouble();}
+    else if(changed&&sizeIndex==3)cat.TargetDepth=cat.Depth;
+    int state=behavior.EffectiveState;if((state==1 && Math.Abs(targets[i]-cat.X)>3)||(state==1&&sizeIndex==3&&Math.Abs(cat.TargetDepth-cat.Depth)>0.025f)){float coast=behavior.Settle>6?(behavior.Settle-6)/6f:1;MoveToward(cat,targets[i],floor,behavior.WalkSpeed*coast);cat.Activity="Vandrer";}
+    else if(state==2){cat.Row=7;cat.Frame=behavior.Frame(5,6);cat.Activity="Vasker seg";}
+    else if(state>=3){cat.Row=state==3?13:state==4?11:12;cat.Frame=behavior.Frame(12,4);cat.Activity=state==3?"Sover":state==4?"Loaf":"Ligger";}
     else{cat.Row=0;cat.Frame=0;cat.Activity="Hviler";
-     if(cat.NextBlink==0)cat.NextBlink=tick+random.Next(150,300);
-     if(tick>=cat.NextBlink){cat.BlinkStart=tick;cat.NextBlink=tick+random.Next(150,300);}
-     if(cat.BlinkStart>=0&&tick-cat.BlinkStart<6)cat.Frame=new[]{1,2,3,3,4,5}[tick-cat.BlinkStart];
+     if(cat.NextBlink==0)cat.NextBlink=behavior.Clock+behavior.Random.Next(150,300);
+     if(behavior.Clock>=cat.NextBlink){cat.BlinkStart=behavior.Clock;cat.NextBlink=behavior.Clock+behavior.Random.Next(150,300);}
+     if(cat.BlinkStart>=0&&behavior.Clock-cat.BlinkStart<6)cat.Frame=new[]{1,2,3,3,4,5}[behavior.Clock-cat.BlinkStart];
     }
     if(pair!=0){
-     float tx=pair==1?w.Left+w.Width*0.5f-cat.Width+i*cat.Width*0.65f:i==0?w.Left+w.Width*((tick/80)%2==0?0.75f:0.25f):cats[0].X-cat.Width*0.65f;
-     tx=Math.Max(w.Left,Math.Min(w.Right-cat.Width,tx));MoveToward(cat,tx,floor,pair==1?3:5);cat.Activity=pair==1?"Steller sammen":"Lekejakt";
-     if(pair==1&&Math.Abs(cat.X-tx)<12){cat.Row=i==(tick/75)%2?7:0;cat.Frame=cat.Row==7?(tick/5)%6:0;}
+     PetWindow leader=cats[pairLeader];PointF follow=leader.Trail.Count>pairLag?leader.Trail.ToArray()[leader.Trail.Count-1-pairLag]:new PointF(leader.X,leader.Y);
+     float tx=pair==1?(cats[0].X+cats[1].X)/2+(i==0?-0.325f:0.325f)*cat.Width:i==pairLeader?w.Left+w.Width*((tick/100)%2==0?0.75f:0.25f):follow.X;
+     tx=Math.Max(w.Left,Math.Min(w.Right-cat.Width,tx));MoveToward(cat,tx,floor,pair==1?behavior.WalkSpeed:behavior.RunSpeed*0.65f);cat.Activity=pair==1?"Steller sammen":"Lekejakt";
+     if(pair==1&&Math.Abs(cat.X-tx)<12){cat.Row=i==(tick/75)%2?7:0;cat.Frame=cat.Row==7?behavior.Frame(5,6):0;}
     }
     cat.X=Math.Max(w.Left,Math.Min(w.Right-cat.Width,cat.X));
    }
    cat.Render();
+   cat.Trail.Enqueue(new PointF(cat.X,cat.Y));if(cat.Trail.Count>32)cat.Trail.Dequeue();
   }
   bool together=!paused&&!play&&(always||idle)&&selected==2&&pair==1&&Math.Abs(Math.Abs(cats[1].X-cats[0].X)-cats[0].Width*0.65f)<22&&Math.Abs(cats[1].Y-cats[0].Y)<24;
   if(together){groomScene.Size=new Size(cats[0].Width*2,cats[0].Height);groomScene.X=(cats[0].X+cats[1].X+cats[0].Width)/2-groomScene.Width/2;groomScene.Y=(cats[0].Y+cats[1].Y)/2;groomScene.Row=(tick/100)%2;groomScene.Frame=(tick/5)%4;if(!groomScene.Visible)groomScene.Show();groomScene.Render();foreach(PetWindow cat in cats)cat.Hide();}else groomScene.Hide();
@@ -161,16 +197,21 @@ class Cats:ApplicationContext {
   string result=Path.Combine(AppDomain.CurrentDomain.BaseDirectory,"test-result.txt");
   try {
    timer.Stop();always=true;selected=2;
+   CatBehavior first=new CatBehavior(1301),second=new CatBehavior(6793);int different=0;
+   for(int step=0;step<15000;step++){first.Tick();second.Tick();first.AdvanceActivity();second.AdvanceActivity();if(first.State!=second.State)different++;}
+   if(different<4000||Math.Abs(first.AnimationClock-second.AnimationClock)<100||first.WalkSpeed==second.WalkSpeed)throw new Exception("Kattene har ikke uavhengig rytme");
+   CatBehavior sleepy=new CatBehavior(42);sleepy.State=3;sleepy.Until=1200;for(int step=0;step<1000;step++){sleepy.Tick();sleepy.AdvanceActivity();if(sleepy.State!=3||sleepy.Awake)throw new Exception("Søvn ble avbrutt");}
    for(int size=0;size<3;size++){sizeIndex=size;ApplySize();foreach(PetWindow cat in cats){if(cat.Width!=new[]{96,144,216}[size])throw new Exception("Størrelse");}}
    sizeIndex=3;foreach(PetWindow cat in cats){cat.Depth=0;cat.TargetDepth=0;}ApplySize();int far=cats[0].Width;foreach(PetWindow cat in cats){cat.Depth=1;cat.TargetDepth=1;}ApplySize();if(far>=cats[0].Width||far!=58||cats[0].Width!=216)throw new Exception("Dybdeskalering");
    int[] counts={6,8,8,4,5,8,6,6,6,8,8,4,4,4};foreach(PetWindow cat in cats){cat.Show();for(int r=0;r<counts.Length;r++)for(int f=0;f<counts[r];f++){cat.Row=r;cat.Frame=f;cat.Render();}}
+   foreach(PetWindow cat in cats){cat.Row=0;cat.Frame=0;cat.Render();cat.Row=13;cat.Render();if(cat.TransitionProgress<=0||cat.TransitionProgress>=1)throw new Exception("Brå overgang mellom positurer");for(int step=0;step<12;step++)cat.Render();if(cat.TransitionProgress!=1)throw new Exception("Uferdig overgang");}
    groomScene.Show();for(int r=0;r<2;r++)for(int f=0;f<4;f++){groomScene.Row=r;groomScene.Frame=f;groomScene.Render();}groomScene.Hide();
    for(int i=0;i<100;i++)Step(null,EventArgs.Empty);
    pair=1;pairUntil=tick+250;for(int i=0;i<100;i++)Step(null,EventArgs.Empty);if(pair!=1)throw new Exception("Stell sammen");
    pair=2;pairUntil=tick+250;pairNext=tick+500;for(int i=0;i<100;i++)Step(null,EventArgs.Empty);if(pair!=2)throw new Exception("Lekejakt");
    Toggle();if(!play)throw new Exception("Start lek");for(int i=0;i<100;i++)Step(null,EventArgs.Empty);Toggle();if(play)throw new Exception("Stopp lek");
    paused=true;Step(null,EventArgs.Empty);foreach(PetWindow cat in cats)if(cat.Visible)throw new Exception("Pause");
-   File.WriteAllText(result,"PASS: alle 85 bildefelt per katt inkludert loaf, liggende og sovende, begge katter, tre faste størrelser, adaptiv størrelse fra 58 til 216 piksler, 100 hvileoppdateringer, 100 lekeoppdateringer, start/stopp og pause. Laserendring må sjekkes manuelt.");
+   File.WriteAllText(result,"PASS: uavhengige rytmer over 15000 oppdateringer, uavbrutt søvn, gradvise posituroverganger, alle 85 bildefelt per katt, felles stell, lekejakt, like faste størrelser, adaptiv størrelse, lek og pause. Laserendring må sjekkes manuelt.");
   }catch(Exception e){File.WriteAllText(result,"FAIL: "+e);throw;}
   finally{ExitThread();}
  }

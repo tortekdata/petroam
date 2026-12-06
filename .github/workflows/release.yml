@@ -56,11 +56,13 @@ jobs:
         run: sudo apt-get update && sudo apt-get install -y python3-pyqt5 python3-pil libxss1 xvfb
       - name: Check sprite geometry and transparency
         run: /usr/bin/python3 tests/check_artwork.py
+      - name: Check independent behavior and transitions
+        run: /usr/bin/python3 tests/check_behavior.py
       - name: Test Linux app
         run: xvfb-run -a /usr/bin/python3 linux/nero_balder.py --smoke-test
       - name: Build and inspect Debian package
         run: |
-          python3 packaging/build_deb.py 0.1.0
+          python3 packaging/build_deb.py 0.1.1
           dpkg-deb --info dist/*.deb
           sudo apt-get install -y ./dist/*.deb
           xvfb-run -a /usr/bin/nero-og-balder --smoke-test
