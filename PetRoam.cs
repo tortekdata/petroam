@@ -8,19 +8,28 @@ using System.Diagnostics;
 using System.IO;
 using System.Threading;
 using System.Collections.Generic;
+using System.Reflection;
+
+[assembly: AssemblyTitle("PetRoam")]
+[assembly: AssemblyProduct("PetRoam")]
+[assembly: AssemblyDescription("Desktop companions with Nero and Balder")]
+[assembly: AssemblyVersion("0.1.2.0")]
+[assembly: AssemblyFileVersion("0.1.2.0")]
 
 // Each cat owns its decisions, animation clock and movement profile.
 class CatBehavior {
- public readonly Random Random; public int Clock,State,Until,Settle,NextReact,PauseUntil,NextPause;
+ public readonly Random Random; public int Clock,State,Until,Settle,NextReact,PauseUntil,NextPause,GroomPhase,NextGroomPhase,GroomPauseUntil;
  public double AnimationClock; public float WalkSpeed,RunSpeed,MotionSpeed; public PointF PlayTarget;
  readonly double animationRate;
- public CatBehavior(int seed){Random=new Random(seed);WalkSpeed=1.25f+(float)Random.NextDouble()*1.45f;RunSpeed=5+(float)Random.NextDouble()*4;animationRate=0.80+Random.NextDouble()*0.40;AnimationClock=Random.Next(200);State=Random.Next(6);Until=Duration(State);NextPause=Random.Next(125,350);}
- int Duration(int state){return state==3?Random.Next(1000,3000):state==4?Random.Next(500,1500):state==5?Random.Next(400,1200):state==1?Random.Next(80,260):Random.Next(150,450);}
+ public CatBehavior(int seed){Random=new Random(seed);WalkSpeed=1.25f+(float)Random.NextDouble()*1.45f;RunSpeed=5+(float)Random.NextDouble()*4;animationRate=0.80+Random.NextDouble()*0.40;AnimationClock=Random.Next(200);State=PickState();Until=Duration(State);NextPause=Random.Next(125,350);GroomPhase=Random.Next(3);NextGroomPhase=Random.Next(80,180);}
+ int PickState(){return new[]{0,1,2,2,3,4,5}[Random.Next(7)];}
+ int Duration(int state){return state==2?Random.Next(450,1100):state==3?Random.Next(1000,3000):state==4?Random.Next(500,1500):state==5?Random.Next(400,1200):state==1?Random.Next(80,260):Random.Next(150,450);}
  public int Frame(int duration,int count){return ((int)AnimationClock/duration)%count;}
  public int EffectiveState {get{return Settle>0?(Settle>10&&State!=1?1:0):State;}}
  public bool Awake {get{return State!=3&&Settle==0;}}
  public void Tick(){Clock++;AnimationClock+=animationRate;}
- public bool AdvanceActivity(){if(Settle>0)Settle--;if(Clock<Until)return false;int previous=State;State=Random.Next(6);Settle=previous==1&&State!=1?18:previous>=3&&State==1?10:0;Until=Clock+Duration(State)+Settle;return true;}
+ public bool AdvanceActivity(){if(Settle>0)Settle--;if(Clock<Until)return false;int previous=State;State=PickState();Settle=previous==1&&State!=1?18:previous>=3&&State==1?10:0;Until=Clock+Duration(State)+Settle;return true;}
+ public int GroomRow(){if(Clock>=NextGroomPhase){GroomPhase=(GroomPhase+1)%3;GroomPauseUntil=Clock+Random.Next(8,24);NextGroomPhase=Clock+Random.Next(80,180);}return Clock<GroomPauseUntil?0:new[]{7,14,15}[GroomPhase];}
  public bool WatchesDuringPlay(){if(Clock>=NextPause){PauseUntil=Clock+Random.Next(12,45);NextPause=Clock+Random.Next(150,450);}return Clock<PauseUntil;}
 }
 
@@ -66,7 +75,7 @@ class PetWindow:Form {
  protected override bool ShowWithoutActivation {get{return true;}}
  protected override CreateParams CreateParams {get{CreateParams p=base.CreateParams;p.ExStyle|=0x80000|0x20|0x80|0x8000000;return p;}}
  static int PoseGroup(int row){return row==2?1:row;}
- public void MatchBodySize(string[] metrics,int cat){poseRects=new RectangleF[14];foreach(string line in metrics){string[] parts=line.Split(',');int row=int.Parse(parts[0]),start=1+cat*4;float x=int.Parse(parts[start]),y=int.Parse(parts[start+1]),w=int.Parse(parts[start+2]),h=int.Parse(parts[start+3]),height=int.Parse(parts[9]);float scale=height/h;poseRects[row]=new RectangleF(96-(x+w/2)*scale,196-(y+h)*scale,192*scale,208*scale);}}
+ public void MatchBodySize(string[] metrics,int cat){poseRects=new RectangleF[16];foreach(string line in metrics){string[] parts=line.Split(',');int row=int.Parse(parts[0]),start=1+cat*4;float x=int.Parse(parts[start]),y=int.Parse(parts[start+1]),w=int.Parse(parts[start+2]),h=int.Parse(parts[start+3]),height=int.Parse(parts[9]);float scale=height/h;poseRects[row]=new RectangleF(96-(x+w/2)*scale,196-(y+h)*scale,192*scale,208*scale);}}
  void DrawPose(Graphics g,Rectangle dest,int row,int frame,float opacity){if(poseRects!=null){RectangleF logical=poseRects[row];dest=Rectangle.Round(new RectangleF(dest.X+logical.X*dest.Width/192f,dest.Y+logical.Y*dest.Height/208f,logical.Width*dest.Width/192f,logical.Height*dest.Height/208f));}using(ImageAttributes attributes=new ImageAttributes()){ColorMatrix matrix=new ColorMatrix();matrix.Matrix33=opacity;attributes.SetColorMatrix(matrix);g.DrawImage(atlas,dest,frame*CellWidth,row*208,CellWidth,208,GraphicsUnit.Pixel,attributes);}}
  public void Render() {
   using(Bitmap frame=new Bitmap(Width,Height,PixelFormat.Format32bppArgb)) {
@@ -99,9 +108,9 @@ class Cats:ApplicationContext {
  string settings=Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),"NeroDesktop","settings.txt");
  public Cats(){
   atlas=new Bitmap(Path.Combine(AppDomain.CurrentDomain.BaseDirectory,"assets","nero.png"));
-  if(atlas.Width!=1536 || atlas.Height!=2912)throw new Exception("Nero-bildet har feil størrelse.");
+  if(atlas.Width!=1536 || atlas.Height!=3328)throw new Exception("Nero-bildet har feil størrelse.");
   balderAtlas=new Bitmap(Path.Combine(AppDomain.CurrentDomain.BaseDirectory,"assets","balder.png"));
-  if(balderAtlas.Width!=1536 || balderAtlas.Height!=2912)throw new Exception("Balder-bildet har feil størrelse.");
+  if(balderAtlas.Width!=1536 || balderAtlas.Height!=3328)throw new Exception("Balder-bildet har feil størrelse.");
   try {string[] s=File.ReadAllLines(settings);selected=Math.Max(0,Math.Min(2,int.Parse(s[0])));always=bool.Parse(s[1]);if(s.Length>2)sizeIndex=Math.Max(0,Math.Min(3,int.Parse(s[2])));}catch{}
   cats=new[]{new PetWindow(atlas,false,0),new PetWindow(balderAtlas,true,200)};
   string[] metrics=File.ReadAllLines(Path.Combine(AppDomain.CurrentDomain.BaseDirectory,"assets","size.csv"));for(int i=0;i<cats.Length;i++)cats[i].MatchBodySize(metrics,i);
@@ -109,7 +118,7 @@ class Cats:ApplicationContext {
   groomScene=new PetWindow(groomAtlas,false,0);groomScene.CellWidth=384;groomScene.PairScene=true;
   // A face crop fills the small notification-area slot better than the whole cat.
   icon=CreateTrayIcon(false);balderIcon=CreateTrayIcon(true);
-  ContextMenuStrip menu=new ContextMenuStrip();menu.Items.Add("Nero og Balder").Enabled=false;choices=new ToolStripMenuItem[3];string[] names={"Nero","Balder (Balto)","Begge"};
+  ContextMenuStrip menu=new ContextMenuStrip();menu.Items.Add("PetRoam").Enabled=false;choices=new ToolStripMenuItem[3];string[] names={"Nero","Balder (Balto)","Begge"};
   for(int i=0;i<3;i++){int n=i;choices[i]=new ToolStripMenuItem(names[i],null,delegate{selected=n;Save();RefreshMenu();});menu.Items.Add(choices[i]);}
   ToolStripMenuItem sizeMenu=new ToolStripMenuItem("Størrelse på kattene");sizes=new ToolStripMenuItem[4];string[] sizeNames={"Liten","Middels","Stor","Adaptiv størrelse (3D-effekt)"};
   for(int i=0;i<4;i++){int n=i;sizes[i]=new ToolStripMenuItem(sizeNames[i],null,delegate{sizeIndex=n;ApplySize();Save();RefreshMenu();});sizeMenu.DropDownItems.Add(sizes[i]);}menu.Items.Add(sizeMenu);ApplySize();
@@ -118,9 +127,9 @@ class Cats:ApplicationContext {
   laserItem=new ToolStripMenuItem("Bruk rød laserpeker under lek",null,delegate{laser=!laser;if(play)ApplyCursor();RefreshMenu();});menu.Items.Add(laserItem);
   alwaysItem=new ToolStripMenuItem("Vis også mens jeg bruker PC-en",null,delegate{always=!always;Save();RefreshMenu();});menu.Items.Add(alwaysItem);
   pauseItem=new ToolStripMenuItem("Pause / skjul kattene",null,delegate{paused=!paused;if(paused){play=false;Native.Restore();}RefreshMenu();});menu.Items.Add(pauseItem);
-  menu.Items.Add("Om kattene",null,delegate{MessageBox.Show("Kattene kommer fram etter ett minutt uten aktivitet.\nCtrl+Alt+N starter/stopper lek.\n\nNero og Balder har hver sin figur. Balder er laget med bildene hans som referanse.\n\nAvslutt her for å lukke appen og gjenopprette musepekeren.","Nero og Balder");});
+  menu.Items.Add("Om PetRoam",null,delegate{MessageBox.Show("PetRoam\n\nKattene kommer fram etter ett minutt uten aktivitet.\nCtrl+Alt+N starter/stopper lek.\n\nNero og Balder har hver sin figur. Balder er laget med bildene hans som referanse.\n\nAvslutt her for å lukke appen og gjenopprette musepekeren.","PetRoam");});
   menu.Items.Add(new ToolStripSeparator());menu.Items.Add("Avslutt",null,delegate{ExitThread();});
-  tray=new NotifyIcon();tray.Icon=icon;tray.Text="Nero og Balder · Ctrl+Alt+N";tray.ContextMenuStrip=menu;tray.Visible=true;tray.DoubleClick+=delegate{Toggle();};
+  tray=new NotifyIcon();tray.Icon=icon;tray.Text="PetRoam · Ctrl+Alt+N";tray.ContextMenuStrip=menu;tray.Visible=true;tray.DoubleClick+=delegate{Toggle();};
   hotkeys=new Hotkeys();hotkeys.Toggle=Toggle;if(!Native.RegisterHotKey(hotkeys.Handle,1,0x4000|2|1,0x4e))tray.ShowBalloonTip(5000,"Hurtigtast opptatt","Bruk høyreklikkmenyen for å starte lek.",ToolTipIcon.Info);
   RefreshMenu();timer=new System.Windows.Forms.Timer();timer.Interval=40;timer.Tick+=Step;timer.Start();
  }
@@ -138,7 +147,7 @@ class Cats:ApplicationContext {
   int current=selected==2?(tick/100)%2:selected;
   if(current==shownIcon)return;
   tray.Icon=current==0?icon:balderIcon;
-  tray.Text=selected==2?"Nero og Balder · Ctrl+Alt+N":current==0?"Nero · Ctrl+Alt+N":"Balder (Balto) · Ctrl+Alt+N";
+  tray.Text="PetRoam · "+(selected==2?"Nero og Balder":current==0?"Nero":"Balder (Balto)")+" · Ctrl+Alt+N";
   shownIcon=current;
  }
  static int DepthWidth(float depth){return (int)(58+158*Math.Max(0,Math.Min(1,depth)));}
@@ -172,7 +181,7 @@ class Cats:ApplicationContext {
     if(changed&&behavior.State==1){targets[i]=w.Left+(float)behavior.Random.NextDouble()*Math.Max(1,w.Width-cat.Width);if(sizeIndex==3)cat.TargetDepth=(float)behavior.Random.NextDouble();}
     else if(changed&&sizeIndex==3)cat.TargetDepth=cat.Depth;
     int state=behavior.EffectiveState;if((state==1 && Math.Abs(targets[i]-cat.X)>3)||(state==1&&sizeIndex==3&&Math.Abs(cat.TargetDepth-cat.Depth)>0.025f)){float coast=behavior.Settle>10?(behavior.Settle-10)/8f:1;MoveToward(cat,targets[i],floor,behavior.WalkSpeed*coast);cat.Activity="Vandrer";}
-    else if(state==2){cat.Row=7;cat.Frame=behavior.Frame(5,6);cat.Activity="Vasker seg";}
+    else if(state==2){cat.Row=behavior.GroomRow();cat.Frame=cat.Row==0?0:behavior.Frame(5,cat.Row==7?6:4);cat.Activity=cat.Row==14?"Vasker hode og fjes":cat.Row==15?"Vasker kroppen":"Vasker seg";}
     else if(state>=3){cat.Row=state==3?13:state==4?11:12;cat.Frame=behavior.Frame(12,4);cat.Activity=state==3?"Sover":state==4?"Loaf":"Ligger";}
     else{cat.Row=0;cat.Frame=0;cat.Activity="Hviler";
      if(cat.NextBlink==0)cat.NextBlink=behavior.Clock+behavior.Random.Next(150,300);
@@ -195,15 +204,17 @@ class Cats:ApplicationContext {
  }
  public void SelfTest(){
   string result=Path.Combine(AppDomain.CurrentDomain.BaseDirectory,"test-result.txt");
+  string loadedSettings="settings: cat="+selected+";always="+always+";size="+sizeIndex;
   try {
    timer.Stop();always=true;selected=2;
    CatBehavior first=new CatBehavior(1301),second=new CatBehavior(6793);int different=0;
    for(int step=0;step<15000;step++){first.Tick();second.Tick();first.AdvanceActivity();second.AdvanceActivity();if(first.State!=second.State)different++;}
    if(different<4000||Math.Abs(first.AnimationClock-second.AnimationClock)<100||first.WalkSpeed==second.WalkSpeed)throw new Exception("Kattene har ikke uavhengig rytme");
    CatBehavior sleepy=new CatBehavior(42);sleepy.State=3;sleepy.Until=1200;for(int step=0;step<1000;step++){sleepy.Tick();sleepy.AdvanceActivity();if(sleepy.State!=3||sleepy.Awake)throw new Exception("Søvn ble avbrutt");}
+   CatBehavior grooming=new CatBehavior(42);grooming.State=2;HashSet<int> rows=new HashSet<int>();for(int step=0;step<900;step++){grooming.Tick();rows.Add(grooming.GroomRow());}if(!rows.Contains(0)||!rows.Contains(7)||!rows.Contains(14)||!rows.Contains(15))throw new Exception("Mangler stellefase eller pause");
    for(int size=0;size<3;size++){sizeIndex=size;ApplySize();foreach(PetWindow cat in cats){if(cat.Width!=new[]{96,144,216}[size])throw new Exception("Størrelse");}}
    sizeIndex=3;foreach(PetWindow cat in cats){cat.Depth=0;cat.TargetDepth=0;}ApplySize();int far=cats[0].Width;foreach(PetWindow cat in cats){cat.Depth=1;cat.TargetDepth=1;}ApplySize();if(far>=cats[0].Width||far!=58||cats[0].Width!=216)throw new Exception("Dybdeskalering");
-   int[] counts={6,8,8,4,5,8,6,6,6,8,8,4,4,4};foreach(PetWindow cat in cats){cat.Show();for(int r=0;r<counts.Length;r++)for(int f=0;f<counts[r];f++){cat.Row=r;cat.Frame=f;cat.Render();}}
+   int[] counts={6,8,8,4,5,8,6,6,6,8,8,4,4,4,4,4};foreach(PetWindow cat in cats){cat.Show();for(int r=0;r<counts.Length;r++)for(int f=0;f<counts[r];f++){cat.Row=r;cat.Frame=f;cat.Render();}}
    foreach(PetWindow cat in cats){cat.Row=0;cat.Frame=0;cat.Render();cat.Row=13;cat.Render();if(cat.TransitionProgress<=0||cat.TransitionProgress>=1)throw new Exception("Brå overgang mellom positurer");for(int step=0;step<12;step++)cat.Render();if(cat.TransitionProgress!=1)throw new Exception("Uferdig overgang");}
    groomScene.Show();for(int r=0;r<2;r++)for(int f=0;f<4;f++){groomScene.Row=r;groomScene.Frame=f;groomScene.Render();}groomScene.Hide();
    for(int i=0;i<100;i++)Step(null,EventArgs.Empty);
@@ -211,7 +222,7 @@ class Cats:ApplicationContext {
    pair=2;pairUntil=tick+250;pairNext=tick+500;for(int i=0;i<100;i++)Step(null,EventArgs.Empty);if(pair!=2)throw new Exception("Lekejakt");
    Toggle();if(!play)throw new Exception("Start lek");for(int i=0;i<100;i++)Step(null,EventArgs.Empty);Toggle();if(play)throw new Exception("Stopp lek");
    paused=true;Step(null,EventArgs.Empty);foreach(PetWindow cat in cats)if(cat.Visible)throw new Exception("Pause");
-   File.WriteAllText(result,"PASS: uavhengige rytmer over 15000 oppdateringer, uavbrutt søvn, gradvise posituroverganger, alle 85 bildefelt per katt, felles stell, lekejakt, like faste størrelser, adaptiv størrelse, lek og pause. Laserendring må sjekkes manuelt.");
+   File.WriteAllText(result,"PASS: uavhengige rytmer over 15000 oppdateringer, uavbrutt søvn, gradvise posituroverganger, alle 93 bildefelt per katt inkludert hodevask og kroppsvask, felles stell, lekejakt, like faste størrelser, adaptiv størrelse, lek og pause. Laserendring må sjekkes manuelt.\n"+loadedSettings);
   }catch(Exception e){File.WriteAllText(result,"FAIL: "+e);throw;}
   finally{ExitThread();}
  }
@@ -220,15 +231,17 @@ class Cats:ApplicationContext {
 }
 
 static class Program {
- [STAThread] static void Main(string[] args){
-  if(args.Length==2&&args[0]=="--watch"){try{Process.GetProcessById(int.Parse(args[1])).WaitForExit();}catch{}Native.Restore();return;}
+ [STAThread] static int Main(string[] args){
+  bool selfTest=args.Length==1&&args[0]=="--self-test";
+  if(args.Length==2&&args[0]=="--watch"){try{Process.GetProcessById(int.Parse(args[1])).WaitForExit();}catch{}Native.Restore();return 0;}
   bool first;using(Mutex mutex=new Mutex(true,"Local\\NeroDesktop.tortekdata",out first)) {
-   if(!first)return;
+   if(!first){if(selfTest){File.WriteAllText(Path.Combine(AppDomain.CurrentDomain.BaseDirectory,"test-result.txt"),"FAIL: Close the running PetRoam instance before testing.");return 2;}return 0;}
    Application.EnableVisualStyles();Application.SetCompatibleTextRenderingDefault(false);
    Native.Restore();
    ProcessStartInfo watch=new ProcessStartInfo(Application.ExecutablePath,"--watch "+Process.GetCurrentProcess().Id);watch.UseShellExecute=false;watch.CreateNoWindow=true;Process.Start(watch);
    Application.SetUnhandledExceptionMode(UnhandledExceptionMode.ThrowException);
-   try{Cats app=new Cats();if(args.Length==1&&args[0]=="--self-test")app.SelfTest();else{if(args.Length==1&&args[0]=="--preview")app.Preview();Application.Run(app);}}catch(Exception e){MessageBox.Show(e.Message,"Nero kunne ikke starte");}finally{Native.Restore();}
+   try{Cats app=new Cats();if(selfTest)app.SelfTest();else{if(args.Length==1&&args[0]=="--preview")app.Preview();Application.Run(app);}}catch(Exception e){if(selfTest)File.WriteAllText(Path.Combine(AppDomain.CurrentDomain.BaseDirectory,"test-result.txt"),"FAIL: "+e);else MessageBox.Show(e.Message,"PetRoam kunne ikke starte");return 1;}finally{Native.Restore();}
   }
+  return 0;
  }
 }

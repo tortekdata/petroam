@@ -1,5 +1,5 @@
 #!/usr/bin/python3
-"""Nero and Balder desktop companions. Debian package uses system PyQt5."""
+"""PetRoam desktop companions. Debian package uses system PyQt5."""
 import ctypes as C
 import json
 import math
@@ -13,7 +13,7 @@ from PyQt5.QtWidgets import QApplication, QWidget, QSystemTrayIcon, QMenu, QActi
 
 ROOT = Path(__file__).resolve().parent.parent
 ASSETS = ROOT / 'assets'
-COUNTS = [6, 8, 8, 4, 5, 8, 6, 6, 6, 8, 8, 4, 4, 4]
+COUNTS = [6, 8, 8, 4, 5, 8, 6, 6, 6, 8, 8, 4, 4, 4, 4, 4]
 
 
 class CatBehavior:
@@ -23,14 +23,15 @@ class CatBehavior:
         self.run_speed=self.random.uniform(5,9)
         self.animation_rate=self.random.uniform(0.8,1.2)
         self.animation_clock=self.random.randrange(200)
-        self.clock=0;self.state=self.random.randrange(6)
+        self.clock=0;self.state=self.random.choice((0,1,2,2,3,4,5))
         self.until=self.duration(self.state);self.settle=0
         self.motion_speed=0.0
         self.next_react=0;self.play_target=(0,0)
         self.pause_until=0;self.next_pause=self.random.randrange(125,350)
+        self.groom_phase=self.random.randrange(3);self.next_groom_phase=self.random.randrange(80,180);self.groom_pause_until=0
 
     def duration(self,state):
-        low,high={3:(1000,3000),4:(500,1500),5:(400,1200),1:(80,260)}.get(state,(150,450))
+        low,high={2:(450,1100),3:(1000,3000),4:(500,1500),5:(400,1200),1:(80,260)}.get(state,(150,450))
         return self.random.randrange(low,high)
 
     def frame(self,duration,count):return (int(self.animation_clock)//duration)%count
@@ -41,7 +42,7 @@ class CatBehavior:
     def activity(self):
         if self.settle:self.settle-=1
         if self.clock<self.until:return False
-        previous=self.state;self.state=self.random.randrange(6)
+        previous=self.state;self.state=self.random.choice((0,1,2,2,3,4,5))
         self.settle=18 if previous==1 and self.state!=1 else 10 if previous>=3 and self.state==1 else 0
         self.until=self.clock+self.duration(self.state)+self.settle
         return True
@@ -54,6 +55,13 @@ class CatBehavior:
             self.pause_until=self.clock+self.random.randrange(12,45)
             self.next_pause=self.clock+self.random.randrange(150,450)
         return self.clock<self.pause_until
+
+    def groom_row(self):
+        if self.clock>=self.next_groom_phase:
+            self.groom_phase=(self.groom_phase+1)%3
+            self.groom_pause_until=self.clock+self.random.randrange(8,24)
+            self.next_groom_phase=self.clock+self.random.randrange(80,180)
+        return 0 if self.clock<self.groom_pause_until else (7,14,15)[self.groom_phase]
 
 
 class X11:
@@ -222,7 +230,7 @@ class Companions:
                 row=values[0];x,y,w,h=values[1+i*4:5+i*4];scale=values[9]/h
                 pet.pose_rects[row]=(96-(x+w/2)*scale,196-(y+h)*scale,192*scale,208*scale)
         for pet in self.pets:
-            if pet.atlas.isNull() or pet.atlas.width()!=1536 or pet.atlas.height()<2912:
+            if pet.atlas.isNull() or pet.atlas.width()!=1536 or pet.atlas.height()!=3328:
                 raise RuntimeError('Missing or invalid cat atlas: '+pet.name)
         self.icons = [QIcon(p.atlas.copy(48, 45 if i else 62, 96 if i else 80, 96 if i else 80)) for i,p in enumerate(self.pets)]
         self.groom=Pet('Nero og Balder',QPixmap(str(ASSETS/'grooming.png')),0)
@@ -230,6 +238,7 @@ class Companions:
         if self.groom.atlas.isNull():raise RuntimeError('Missing grooming atlas')
         self.laser = Laser()
         self.menu = QMenu()
+        self.menu.addAction('PetRoam').setEnabled(False)
         cats = QActionGroup(self.menu)
         for i, name in enumerate(('Nero','Balder (Balto)','Begge')):
             a = self.menu.addAction(name)
@@ -285,7 +294,7 @@ class Companions:
         index=(self.tick//100)%2 if self.selected==2 else self.selected
         if self.shown_icon!=(self.selected,index):
             self.tray.setIcon(self.icons[index])
-            self.tray.setToolTip(('Nero og Balder' if self.selected==2 else self.pets[index].name)+' · Ctrl+Alt+N')
+            self.tray.setToolTip('PetRoam · '+('Nero og Balder' if self.selected==2 else self.pets[index].name)+' · Ctrl+Alt+N')
             self.shown_icon=(self.selected,index)
         self.laser.setVisible(visible and self.play and self.laser_enabled)
         if self.laser.isVisible(): self.laser.move(point.x()-8, point.y()-8)
@@ -345,8 +354,10 @@ class Companions:
                 elif state==1 and (abs(pet.target-pet.xpos)>3 or abs(pet.target_depth-pet.depth)>0.025):
                     coast=(behavior.settle-10)/8 if behavior.settle>10 else 1
                     self.move_toward(pet,pet.target,floor,behavior.walk_speed*coast)
-                elif state in (2,3,4,5):
-                    pet.row={2:7,3:13,4:11,5:12}[state];pet.frame=behavior.frame(12 if state>=3 else 5,COUNTS[pet.row])
+                elif state==2:
+                    pet.row=behavior.groom_row();pet.frame=behavior.frame(5,COUNTS[pet.row]) if pet.row else 0
+                elif state in (3,4,5):
+                    pet.row={3:13,4:11,5:12}[state];pet.frame=behavior.frame(12,COUNTS[pet.row])
                 else:
                     pet.row=pet.frame=0
                     if not pet.next_blink:pet.next_blink=behavior.clock+behavior.random.randrange(150,300)
@@ -384,7 +395,7 @@ class Companions:
 
 
 def main():
-    app=QApplication(sys.argv);app.setQuitOnLastWindowClosed(False)
+    app=QApplication(sys.argv);app.setApplicationName('PetRoam');app.setApplicationVersion('0.1.2');app.setQuitOnLastWindowClosed(False)
     smoke='--smoke-test' in sys.argv
     lock=QLockFile(str(Path(os.environ.get('XDG_RUNTIME_DIR','/tmp'))/('nero-balder-'+str(os.getuid())+'.lock')))
     if not lock.tryLock(0):return 0

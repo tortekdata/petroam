@@ -1,37 +1,42 @@
 #ifndef AppVersion
-  #define AppVersion "0.1.1"
+  #define AppVersion "0.1.2"
 #endif
 [Setup]
 AppId={{56EBC9E1-C32B-4B4D-9DDE-760AC2AF2585}
-AppName=Nero og Balder
+AppName=PetRoam
 AppVersion={#AppVersion}
 AppPublisher=tortekdata
-AppPublisherURL=https://github.com/tortekdata/nero-og-balder
-DefaultDirName={localappdata}\Programs\Nero og Balder
-DefaultGroupName=Nero og Balder
+AppPublisherURL=https://github.com/tortekdata/petroam
+DefaultDirName={localappdata}\Programs\PetRoam
+DefaultGroupName=PetRoam
+UsePreviousGroup=no
 PrivilegesRequired=lowest
 OutputDir=..\dist
-OutputBaseFilename=Nero-og-Balder-{#AppVersion}-Setup
+OutputBaseFilename=PetRoam-{#AppVersion}-Setup
 Compression=lzma2
 SolidCompression=yes
 WizardStyle=modern
 LicenseFile=..\LICENSE
 CloseApplications=yes
 RestartApplications=no
-UninstallDisplayIcon={app}\NeroDesktop.exe
+UninstallDisplayIcon={app}\PetRoam.exe
 [Languages]
 Name: "english"; MessagesFile: "compiler:Default.isl"
 Name: "norwegian"; MessagesFile: "compiler:Languages\Norwegian.isl"
 [Tasks]
 Name: desktopicon; Description: "Lag snarvei på skrivebordet"; Flags: unchecked
 [Files]
-Source: "..\NeroDesktop.exe"; DestDir: "{app}"; Flags: ignoreversion
+Source: "..\PetRoam.exe"; DestDir: "{app}"; Flags: ignoreversion
 Source: "..\assets\*.png"; DestDir: "{app}\assets"; Flags: ignoreversion
 Source: "..\assets\*.csv"; DestDir: "{app}\assets"; Flags: ignoreversion
 Source: "..\LICENSE"; DestDir: "{app}"; Flags: ignoreversion
 Source: "..\LES-MEG.txt"; DestDir: "{app}"; Flags: ignoreversion
 [Icons]
-Name: "{group}\Nero og Balder"; Filename: "{app}\NeroDesktop.exe"
-Name: "{autodesktop}\Nero og Balder"; Filename: "{app}\NeroDesktop.exe"; Tasks: desktopicon
+Name: "{group}\PetRoam"; Filename: "{app}\PetRoam.exe"
+Name: "{autodesktop}\PetRoam"; Filename: "{app}\PetRoam.exe"; Tasks: desktopicon
+[InstallDelete]
+Type: files; Name: "{app}\NeroDesktop.exe"
+Type: files; Name: "{userprograms}\Nero og Balder\Nero og Balder.lnk"
+Type: files; Name: "{userdesktop}\Nero og Balder.lnk"
 [Run]
-Filename: "{app}\NeroDesktop.exe"; Description: "Start Nero og Balder"; Flags: nowait postinstall skipifsilent
+Filename: "{app}\PetRoam.exe"; Description: "Start PetRoam"; Flags: nowait postinstall skipifsilent

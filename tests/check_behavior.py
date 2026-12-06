@@ -2,7 +2,7 @@
 from pathlib import Path
 import sys
 sys.path.insert(0,str(Path(__file__).resolve().parent.parent/'linux'))
-from nero_balder import CatBehavior
+from petroam import CatBehavior
 
 first,second=CatBehavior(1301),CatBehavior(6793)
 different=0
@@ -28,4 +28,11 @@ for _ in range(8):settling.advance();settling.activity()
 assert settling.effective_state==0,'missing seated transition'
 for _ in range(10):settling.advance();settling.activity()
 assert settling.effective_state==settling.state
+grooming=CatBehavior(42);grooming.state=2;grooming.until=1000
+seen=set()
+for _ in range(900):
+    grooming.advance();seen.add(grooming.groom_row())
+assert {0,7,14,15}<=seen,('missing grooming phase or pause',seen)
+assert all(grooming.duration(2)>=450 for _ in range(20)),'grooming sessions too short'
 print('PASS: independent activity/animation/speeds, uninterrupted naps, walk-to-sit-to-rest transitions')
+print('PASS: extended face/paw/head/body grooming with short pauses')

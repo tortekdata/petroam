@@ -1,5 +1,7 @@
 name: Build and release
 on:
+  pull_request:
+    branches: [main]
   push:
     branches: [main]
     tags: ['v*']
@@ -7,16 +9,33 @@ on:
 permissions:
   contents: read
 jobs:
+  version:
+    runs-on: ubuntu-24.04
+    outputs:
+      app_version: ${{ steps.verify.outputs.app_version }}
+    steps:
+      - uses: actions/checkout@v4
+      - name: Reject mismatched source and release versions
+        id: verify
+        run: python3 packaging/check_version.py
+      - name: Check rejected tags have no output side effects
+        run: python3 tests/check_release_version.py
   windows:
+    needs: version
     runs-on: windows-latest
+    env:
+      APP_VERSION: ${{ needs.version.outputs.app_version }}
     steps:
       - uses: actions/checkout@v4
       - name: Build and test Windows app
         shell: pwsh
         run: |
           ./build.ps1
-          $p = Start-Process ./NeroDesktop.exe -ArgumentList '--self-test' -PassThru
+          if ((Get-Item ./PetRoam.exe).VersionInfo.FileVersion -ne "$env:APP_VERSION.0") { throw 'Executable version mismatch' }
+          Remove-Item -LiteralPath ./test-result.txt -ErrorAction SilentlyContinue
+          $p = Start-Process ./PetRoam.exe -ArgumentList '--self-test' -WindowStyle Hidden -PassThru
           if (!$p.WaitForExit(30000)) { $p.Kill(); throw 'Self-test timed out' }
+          if ($p.ExitCode -ne 0) { throw 'Self-test failed' }
           $result = Get-Content ./test-result.txt -Raw
           Write-Output $result
           if (!$result.StartsWith('PASS:')) { throw 'Self-test failed' }
@@ -24,32 +43,29 @@ jobs:
         shell: pwsh
         run: |
           New-Item -ItemType Directory -Force dist | Out-Null
-          Compress-Archive -Path NeroDesktop.exe,assets,LICENSE,LES-MEG.txt -DestinationPath dist/Nero-og-Balder-Windows-portable.zip
+          Compress-Archive -Path PetRoam.exe,assets,LICENSE,LES-MEG.txt -DestinationPath dist/PetRoam-Windows-portable.zip
       - name: Build Windows installer
         shell: pwsh
         run: |
           $compiler = "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe"
           if (!(Test-Path $compiler)) { choco install innosetup --no-progress -y }
-          & $compiler packaging/windows.iss
+          & $compiler "/DAppVersion=$env:APP_VERSION" packaging/windows.iss
           if ($LASTEXITCODE -ne 0) { throw 'Installer failed' }
-      - name: Install, test installed app and uninstall
+      - name: Upgrade legacy install, test PetRoam and uninstall
+        env:
+          GH_TOKEN: ${{ github.token }}
         shell: pwsh
         run: |
-          $target = Join-Path $env:RUNNER_TEMP 'NeroInstallerTest'
-          $setup = (Get-ChildItem dist/*Setup.exe).FullName
-          $install = Start-Process $setup -ArgumentList '/VERYSILENT','/SUPPRESSMSGBOXES','/NORESTART','/NOICONS',"/DIR=$target" -PassThru -Wait
-          if ($install.ExitCode -ne 0) { throw 'Installation failed' }
-          $test = Start-Process "$target/NeroDesktop.exe" -ArgumentList '--self-test' -PassThru
-          if (!$test.WaitForExit(30000)) { $test.Kill(); throw 'Installed app timed out' }
-          if (!(Get-Content "$target/test-result.txt" -Raw).StartsWith('PASS:')) { throw 'Installed app failed' }
-          $remove = Start-Process "$target/unins000.exe" -ArgumentList '/VERYSILENT','/SUPPRESSMSGBOXES','/NORESTART' -PassThru -Wait
-          if ($remove.ExitCode -ne 0) { throw 'Uninstall failed' }
+          ./packaging/test_windows_upgrade.ps1 -Version $env:APP_VERSION
       - uses: actions/upload-artifact@v4
         with:
           name: windows-packages
           path: dist/*
   debian:
+    needs: version
     runs-on: ubuntu-24.04
+    env:
+      APP_VERSION: ${{ needs.version.outputs.app_version }}
     steps:
       - uses: actions/checkout@v4
       - name: Install build and smoke-test dependencies
@@ -59,20 +75,27 @@ jobs:
       - name: Check independent behavior and transitions
         run: /usr/bin/python3 tests/check_behavior.py
       - name: Test Linux app
-        run: xvfb-run -a /usr/bin/python3 linux/nero_balder.py --smoke-test
-      - name: Build and inspect Debian package
+        run: xvfb-run -a /usr/bin/python3 linux/petroam.py --smoke-test
+      - name: Build, upgrade legacy Debian package and test
+        env:
+          GH_TOKEN: ${{ github.token }}
         run: |
-          python3 packaging/build_deb.py 0.1.1
+          python3 packaging/build_deb.py "$APP_VERSION"
           dpkg-deb --info dist/*.deb
+          test "$(dpkg-deb -f "dist/petroam_${APP_VERSION}_all.deb" Version)" = "$APP_VERSION"
+          gh release download v0.1.1 --repo tortekdata/petroam --pattern 'nero-og-balder_0.1.1_all.deb' --dir /tmp/legacy-debian
+          sudo apt-get install -y /tmp/legacy-debian/*.deb
           sudo apt-get install -y ./dist/*.deb
-          xvfb-run -a /usr/bin/nero-og-balder --smoke-test
+          test ! -f /usr/share/applications/nero-og-balder.desktop
+          test -f /usr/share/applications/petroam.desktop
+          xvfb-run -a /usr/bin/petroam --smoke-test
       - uses: actions/upload-artifact@v4
         with:
           name: debian-package
           path: dist/*.deb
   release:
-    if: startsWith(github.ref, 'refs/tags/v')
-    needs: [windows, debian]
+    if: github.event_name == 'push' && startsWith(github.ref, 'refs/tags/v')
+    needs: [version, windows, debian]
     runs-on: ubuntu-24.04
     permissions:
       contents: write
@@ -85,7 +108,12 @@ jobs:
       - name: Publish downloadable packages
         env:
           GH_TOKEN: ${{ github.token }}
+          APP_VERSION: ${{ needs.version.outputs.app_version }}
         run: |
           cd dist
+          test "$GITHUB_REF_NAME" = "v$APP_VERSION"
+          test -f "PetRoam-${APP_VERSION}-Setup.exe"
+          test -f PetRoam-Windows-portable.zip
+          test "$(dpkg-deb -f "petroam_${APP_VERSION}_all.deb" Version)" = "$APP_VERSION"
           sha256sum *.exe *.zip *.deb > SHA256SUMS.txt
-          gh release create "$GITHUB_REF_NAME" ./* --repo "$GITHUB_REPOSITORY" --title "Nero og Balder $GITHUB_REF_NAME" --notes-file ../RELEASE-NOTES.md --prerelease
+          gh release create "$GITHUB_REF_NAME" ./* --repo "$GITHUB_REPOSITORY" --title "PetRoam $GITHUB_REF_NAME" --notes-file ../RELEASE-NOTES.md --prerelease

@@ -1,6 +1,7 @@
-NERO OG BALDER – liten Windows-app
+PETROAM – kjæledyr på skrivebordet
 
-Start NeroDesktop.exe. Ingen installasjon eller administratorrettigheter trengs.
+Start PetRoam.exe. Ingen installasjon eller administratorrettigheter trengs
+for ZIP-utgaven. PetRoam-installer med snarvei og avinstallering finnes også.
 Behold assets-mappen sammen med programmet.
 
 Høyreklikk katteikonet ved klokka. Windows kan legge det under pilen for
@@ -42,6 +43,10 @@ Appen starter ikke automatisk med Windows og bruker ikke nettverk.
 Avslutt appen fra menyen før du bytter programfilen ved en oppdatering.
 
 Utvikling: build.ps1 bygger med Windows sin .NET Framework-kompilator.
-NeroDesktop.exe --self-test kjører en kort funksjonstest og avslutter.
+PetRoam.exe --self-test kjører en kort funksjonstest og avslutter.
 Resultat skrives til test-result.txt. --preview viser katten også under aktivitet
 for denne kjøringen. Laserens visuelle utseende er ikke automatisk kontrollert.
+
+PetRoam 0.1.2: Lengre stelleøkter veksler mellom labb/fjes, vask av hode og
+ører med labben og slikking av siden/magen. Små pauser gjør stellet roligere.
+Foreløpig er bare Nero og Balder med. Andre kjæledyr er planlagt for senere.

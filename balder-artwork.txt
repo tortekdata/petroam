@@ -29,3 +29,13 @@ motion frames; Balder on right returns the favor in four frames. Recipient
 relaxed with closed eyes. Preserve coat and eye identities and soft style.
 No text, props or background; alpha0 outside pairs; whole bodies and ears.
 Measured complete pair bounds and normalized to 384x208 cells in grooming.png.
+
+PetRoam 0.1.2 self-grooming, built-in image_gen: 4 columns/4 rows. Nero
+head/ear/face washing with his own front paw (4 frames), Nero licking his own
+body (4), then the corresponding Balder rows. Preserve identities, alpha0
+background, complete bodies/ears/paws/tails and generous gutters. A targeted
+correction required the body rows to bend visibly toward flank and belly,
+with tongue touching fur, rather than merely turning the head toward chest.
+Measured complete poses, shared scale, baseline and margins. Appended rows
+14 and 15 to both atlases, now1536x3328; regenerated size.csv. No source photos
+or videos were added to the repository.
