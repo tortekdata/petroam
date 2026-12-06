@@ -8,9 +8,9 @@ Free, open-source desktop companions for Windows and Debian-based Linux. Nero an
 
 Get a ready-made package from **[Releases](https://github.com/tortekdata/petroam/releases)**. Earlier versions were released under the cats' names. This is a preview release.
 
-* **Windows installer:** download `PetRoam-0.1.2-Setup.exe` and run the installation wizard. Installs for your user, includes Start menu shortcut and an uninstaller. Optional desktop shortcut. No administrator rights or automatic startup required. The installer upgrades earlier desktop-cat installations.
+* **Windows installer:** download `PetRoam-0.1.3-Setup.exe` and run the installation wizard. Installs for your user, includes Start menu shortcut and an uninstaller. Optional desktop shortcut. No administrator rights or automatic startup required. The installer upgrades earlier desktop-cat installations.
 * **Windows portable:** extract `PetRoam-Windows-portable.zip` and start `PetRoam.exe`. Keep `assets` beside it. Uses the .NET Framework included in Windows 10/11. The preview installer is not code-signed.
-* **Debian / Ubuntu / Mint:** download `petroam_0.1.2_all.deb`, open it with your software installer, or run `sudo apt install ./petroam_0.1.2_all.deb`. APT installs Python/Qt dependencies and replaces the old `nero-og-balder` package automatically. Launch **PetRoam** from the application menu. Remove with `sudo apt remove petroam`.
+* **Debian / Ubuntu / Mint:** download `petroam_0.1.3_all.deb`, open it with your software installer, or run `sudo apt install ./petroam_0.1.3_all.deb`. APT installs Python/Qt dependencies and replaces the old `nero-og-balder` package automatically. Launch **PetRoam** from the application menu. Remove with `sudo apt remove petroam`.
 
 ## Controls
 
@@ -18,7 +18,7 @@ Right-click the cat icon near the clock to select Nero, Balder, or both; choose 
 
 By default, cats appear after one minute without input. Enable the **always-visible option** to keep them on screen while you work. They walk, groom, loaf, lie down, nap, and occasionally chase or groom each other when both are selected. Idle blinking is spaced 6–12 seconds apart. Adaptive size simulates depth with scaling, not a 3D model. The app currently has a Norwegian interface; an English default and a language selector are planned.
 
-Each cat has its own tray portrait. With both selected, the portraits alternate every four seconds. Local settings remember the cat selection, size and always-visible preference. No telemetry or network access at runtime.
+Each cat has its own tray portrait. With both selected, the portraits alternate every four seconds. Hover over the tray icon to see the installed PetRoam version, selected cats and play shortcut. Local settings remember the cat selection, size and always-visible preference. No telemetry or network access at runtime.
 
 Cats have separate activity schedules, animation clocks, speeds and play reactions. Shared activities are brief, occasional encounters; sleeping cats are left alone. They ease their speed and settle through a seated pose before lying down. Corresponding 2D poses have equal visible body height, with preserved proportions; only adaptive mode changes size with depth.
 
@@ -34,7 +34,7 @@ Linux draws a red laser dot alongside the pointer; Windows temporarily replaces 
 
 * Windows: C# / Windows Forms, in `PetRoam.cs`. Run `./build.ps1` from PowerShell; uses the compiler included with .NET Framework. `PetRoam.exe --self-test` writes `test-result.txt` and exits.
 * Windows installer: [Inno Setup](https://jrsoftware.org/isinfo.php); compile `packaging/windows.iss` after building the app.
-* Linux: `sudo apt install python3-pyqt5 libx11-6 libxss1`; run `python3 linux/petroam.py`. Build `.deb` with `python3 packaging/build_deb.py 0.1.2`. Test in an X11 session with `--smoke-test`.
+* Linux: `sudo apt install python3-pyqt5 libx11-6 libxss1`; run `python3 linux/petroam.py`. Build `.deb` with `python3 packaging/build_deb.py 0.1.3`. Test in an X11 session with `--smoke-test`.
 * GitHub Actions builds both packages and runs rendering/behavior smoke tests. Tags named `v*` publish packages and SHA-256 checksums after both jobs pass.
 
 The individual PNGs are sprite atlases with 192×208 cells, 8 columns and 16 rows. Rows 0–10 contain the original actions; rows 11–13 add loaf, reclining and curled sleeping; rows 14–15 add head/ear washing and body licking. `size.csv` measures the occupied bounds of each animation row, so both renderers can match the cats' body heights without stretching them. Re-run `measure-size.ps1` after changing an atlas, and run the artwork checks. `grooming.png` has 384×208 cells with eight shared poses where the cats lick each other's heads. Generated artwork uses photo references; original private photos/videos are not included. The bundled generation brief is in `balder-artwork.txt`.

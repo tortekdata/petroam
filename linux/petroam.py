@@ -259,6 +259,7 @@ class Companions:
         self.menu.addSeparator()
         self.menu.addAction('Avslutt', app.quit)
         self.tray = QSystemTrayIcon(self.icons[self.selected % 2], app)
+        self.tray.setToolTip('PetRoam v'+app.applicationVersion()+' · Ctrl+Alt+N')
         self.tray.setContextMenu(self.menu)
         self.tray.activated.connect(lambda reason: self.toggle() if reason == QSystemTrayIcon.DoubleClick else None)
         if not smoke:
@@ -294,7 +295,7 @@ class Companions:
         index=(self.tick//100)%2 if self.selected==2 else self.selected
         if self.shown_icon!=(self.selected,index):
             self.tray.setIcon(self.icons[index])
-            self.tray.setToolTip('PetRoam · '+('Nero og Balder' if self.selected==2 else self.pets[index].name)+' · Ctrl+Alt+N')
+            self.tray.setToolTip('PetRoam v'+self.app.applicationVersion()+' · '+('Nero og Balder' if self.selected==2 else self.pets[index].name)+' · Ctrl+Alt+N')
             self.shown_icon=(self.selected,index)
         self.laser.setVisible(visible and self.play and self.laser_enabled)
         if self.laser.isVisible(): self.laser.move(point.x()-8, point.y()-8)
@@ -395,7 +396,7 @@ class Companions:
 
 
 def main():
-    app=QApplication(sys.argv);app.setApplicationName('PetRoam');app.setApplicationVersion('0.1.2');app.setQuitOnLastWindowClosed(False)
+    app=QApplication(sys.argv);app.setApplicationName('PetRoam');app.setApplicationVersion('0.1.3');app.setQuitOnLastWindowClosed(False)
     smoke='--smoke-test' in sys.argv
     lock=QLockFile(str(Path(os.environ.get('XDG_RUNTIME_DIR','/tmp'))/('nero-balder-'+str(os.getuid())+'.lock')))
     if not lock.tryLock(0):return 0

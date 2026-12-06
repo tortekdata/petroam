@@ -1,9 +1,11 @@
-PetRoam v0.1.2 — a name for the app and more natural cat grooming.
+PetRoam v0.1.3 — installed version in the tray tooltip.
+
+Hover over the tray icon on Windows or Linux to see the installed app version, selected cats and play shortcut. The version comes from the running app metadata.
 
 Downloads:
-- Windows installer: `PetRoam-0.1.2-Setup.exe`
+- Windows installer: `PetRoam-0.1.3-Setup.exe`
 - Windows without installation: `PetRoam-Windows-portable.zip`
-- Debian/Ubuntu/Mint: `petroam_0.1.2_all.deb`
+- Debian/Ubuntu/Mint: `petroam_0.1.3_all.deb`
 - Checksums: `SHA256SUMS.txt`
 
 The app, shortcuts, packages and GitHub project now use the name PetRoam.

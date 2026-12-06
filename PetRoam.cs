@@ -13,8 +13,8 @@ using System.Reflection;
 [assembly: AssemblyTitle("PetRoam")]
 [assembly: AssemblyProduct("PetRoam")]
 [assembly: AssemblyDescription("Desktop companions with Nero and Balder")]
-[assembly: AssemblyVersion("0.1.2.0")]
-[assembly: AssemblyFileVersion("0.1.2.0")]
+[assembly: AssemblyVersion("0.1.3.0")]
+[assembly: AssemblyFileVersion("0.1.3.0")]
 
 // Each cat owns its decisions, animation clock and movement profile.
 class CatBehavior {
@@ -97,6 +97,7 @@ class PetWindow:Form {
 }
 
 class Cats:ApplicationContext {
+ static readonly string AppTitle="PetRoam v"+Assembly.GetExecutingAssembly().GetName().Version.ToString(3);
  class Hotkeys:NativeWindow,IDisposable {
   public Action Toggle; public Hotkeys(){CreateHandle(new CreateParams());}
   protected override void WndProc(ref Message m){if(m.Msg==0x312 && Toggle!=null)Toggle();base.WndProc(ref m);}
@@ -129,7 +130,7 @@ class Cats:ApplicationContext {
   pauseItem=new ToolStripMenuItem("Pause / skjul kattene",null,delegate{paused=!paused;if(paused){play=false;Native.Restore();}RefreshMenu();});menu.Items.Add(pauseItem);
   menu.Items.Add("Om PetRoam",null,delegate{MessageBox.Show("PetRoam\n\nKattene kommer fram etter ett minutt uten aktivitet.\nCtrl+Alt+N starter/stopper lek.\n\nNero og Balder har hver sin figur. Balder er laget med bildene hans som referanse.\n\nAvslutt her for å lukke appen og gjenopprette musepekeren.","PetRoam");});
   menu.Items.Add(new ToolStripSeparator());menu.Items.Add("Avslutt",null,delegate{ExitThread();});
-  tray=new NotifyIcon();tray.Icon=icon;tray.Text="PetRoam · Ctrl+Alt+N";tray.ContextMenuStrip=menu;tray.Visible=true;tray.DoubleClick+=delegate{Toggle();};
+  tray=new NotifyIcon();tray.Icon=icon;tray.Text=AppTitle+" · Ctrl+Alt+N";tray.ContextMenuStrip=menu;tray.Visible=true;tray.DoubleClick+=delegate{Toggle();};
   hotkeys=new Hotkeys();hotkeys.Toggle=Toggle;if(!Native.RegisterHotKey(hotkeys.Handle,1,0x4000|2|1,0x4e))tray.ShowBalloonTip(5000,"Hurtigtast opptatt","Bruk høyreklikkmenyen for å starte lek.",ToolTipIcon.Info);
   RefreshMenu();timer=new System.Windows.Forms.Timer();timer.Interval=40;timer.Tick+=Step;timer.Start();
  }
@@ -147,7 +148,7 @@ class Cats:ApplicationContext {
   int current=selected==2?(tick/100)%2:selected;
   if(current==shownIcon)return;
   tray.Icon=current==0?icon:balderIcon;
-  tray.Text="PetRoam · "+(selected==2?"Nero og Balder":current==0?"Nero":"Balder (Balto)")+" · Ctrl+Alt+N";
+  tray.Text=AppTitle+" · "+(selected==2?"Nero og Balder":current==0?"Nero":"Balder (Balto)")+" · Ctrl+Alt+N";
   shownIcon=current;
  }
  static int DepthWidth(float depth){return (int)(58+158*Math.Max(0,Math.Min(1,depth)));}
