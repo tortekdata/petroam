@@ -231,7 +231,7 @@ class Companions:
         self.names=['Nero','Balder']
         if not smoke or config_path is not None:
             try:
-                data = json.loads(self.config.read_text())
+                data = json.loads(self.config.read_text(encoding='utf-8'))
                 self.selected = max(0, min(2, int(data['cat'])))
                 self.size = max(0, min(3, int(data['size'])))
                 self.always = bool(data['always'])
@@ -481,23 +481,23 @@ def main():
             renamed=Companions(app,True,config)
             assert renamed.names==['Nero','Balder'],'legacy settings lost default names'
             identities=[pet.atlas.cacheKey() for pet in renamed.pets]
-            renamed.set_name(0,'  Milo  ');renamed.set_name(1,'Luna')
+            renamed.set_name(0,'  Sølve  ');renamed.set_name(1,'Luna')
             renamed.step()
-            assert renamed.pets[0].name=='Milo' and renamed.pets[1].name=='Luna'
-            assert renamed.groom.name=='Milo og Luna'
-            assert 'Milo' in renamed.tray.toolTip() and 'Luna' in renamed.tray.toolTip()
+            assert renamed.pets[0].name=='Sølve' and renamed.pets[1].name=='Luna'
+            assert renamed.groom.name=='Sølve og Luna'
+            assert 'Sølve' in renamed.tray.toolTip() and 'Luna' in renamed.tray.toolTip()
             assert identities==[pet.atlas.cacheKey() for pet in renamed.pets],'rename changed pet artwork'
             from unittest.mock import patch
             old_data=config.read_bytes()
             with patch('os.replace',side_effect=OSError('simulated replacement failure')):
                 assert not renamed.set_name(0,'Not saved')
-            assert config.read_bytes()==old_data and renamed.names==['Milo','Luna'],'failed save changed saved preferences'
-            assert renamed.pets[0].name=='Milo' and renamed.last_save_error,'failed save changed visible name'
+            assert config.read_bytes()==old_data and renamed.names==['Sølve','Luna'],'failed save changed saved preferences'
+            assert renamed.pets[0].name=='Sølve' and renamed.last_save_error,'failed save changed visible name'
             assert not list(config.parent.glob('.petroam-*.tmp')),'failed save left temporary files'
             renamed.step()
             renamed.close()
             reloaded=Companions(app,True,config)
-            assert reloaded.names==['Milo','Luna'],'names did not survive restart'
+            assert reloaded.names==['Sølve','Luna'],'names did not survive restart'
             assert (reloaded.selected,reloaded.size)==(2,1),'rename changed other preferences'
             reloaded.close()
         print('PASS: Linux render, all poses, sizes, play, pause and persistent independent pet names');return 0
