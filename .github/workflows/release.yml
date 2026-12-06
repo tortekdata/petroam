@@ -32,6 +32,18 @@ jobs:
           if (!(Test-Path $compiler)) { choco install innosetup --no-progress -y }
           & $compiler packaging/windows.iss
           if ($LASTEXITCODE -ne 0) { throw 'Installer failed' }
+      - name: Install, test installed app and uninstall
+        shell: pwsh
+        run: |
+          $target = Join-Path $env:RUNNER_TEMP 'NeroInstallerTest'
+          $setup = (Get-ChildItem dist/*Setup.exe).FullName
+          $install = Start-Process $setup -ArgumentList '/VERYSILENT','/SUPPRESSMSGBOXES','/NORESTART','/NOICONS',"/DIR=$target" -PassThru -Wait
+          if ($install.ExitCode -ne 0) { throw 'Installation failed' }
+          $test = Start-Process "$target/NeroDesktop.exe" -ArgumentList '--self-test' -PassThru
+          if (!$test.WaitForExit(30000)) { $test.Kill(); throw 'Installed app timed out' }
+          if (!(Get-Content "$target/test-result.txt" -Raw).StartsWith('PASS:')) { throw 'Installed app failed' }
+          $remove = Start-Process "$target/unins000.exe" -ArgumentList '/VERYSILENT','/SUPPRESSMSGBOXES','/NORESTART' -PassThru -Wait
+          if ($remove.ExitCode -ne 0) { throw 'Uninstall failed' }
       - uses: actions/upload-artifact@v4
         with:
           name: windows-packages

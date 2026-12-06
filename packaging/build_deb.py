@@ -2,7 +2,7 @@
 """Build an architecture-independent .deb using only Python's standard library."""
 import gzip
 import io
-from pathlib import Path
+from pathlib import Path, PurePosixPath
 import sys
 import tarfile
 
@@ -15,6 +15,10 @@ DIST=ROOT/'dist';DIST.mkdir(exist_ok=True)
 def tar(files):
     output=io.BytesIO()
     with tarfile.open(fileobj=output, mode='w:gz', format=tarfile.GNU_FORMAT) as archive:
+        directories=sorted({str(parent) for name,_,_ in files for parent in PurePosixPath(name).parents if str(parent)!='.'},key=lambda p:(p.count('/'),p))
+        for name in directories:
+            item=tarfile.TarInfo(name+'/');item.type=tarfile.DIRTYPE;item.mode=0o755;item.mtime=0
+            archive.addfile(item)
         for name,content,mode in files:
             item=tarfile.TarInfo(name);item.size=len(content);item.mode=mode;item.mtime=0
             archive.addfile(item,io.BytesIO(content))
