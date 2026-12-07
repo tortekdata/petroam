@@ -42,9 +42,10 @@ Description: PetRoam desktop companions with Nero and Balder
 desktop=(ROOT/'packaging/linux/petroam.desktop').read_text(encoding='utf-8').encode('utf-8')
 files=[('usr/bin/petroam',(ROOT/'packaging/linux/petroam').read_text(encoding='utf-8').encode('utf-8'),0o755),
        ('usr/share/petroam/linux/petroam.py',(ROOT/'linux/petroam.py').read_bytes(),0o644),
+       ('usr/share/petroam/linux/room_scene.py',(ROOT/'linux/room_scene.py').read_bytes(),0o644),
        ('usr/share/applications/petroam.desktop',desktop,0o644),
        ('usr/share/doc/petroam/copyright',(ROOT/'LICENSE').read_bytes(),0o644)]
-for name in ('nero.png','balder.png','grooming.png','room-living.png','size.csv'):
+for name in ('nero.png','balder.png','grooming.png','room-interactive.png','room-scene.csv','size.csv'):
     files.append(('usr/share/petroam/assets/'+name,(ROOT/'assets'/name).read_bytes(),0o644))
 files.append(('usr/share/icons/hicolor/128x128/apps/petroam.png',(ROOT/'assets/tray-nero.png').read_bytes(),0o644))
 members=[('debian-binary',b'2.0\n'),('control.tar.gz',tar([('control',control,0o644)])),('data.tar.gz',tar(files))]

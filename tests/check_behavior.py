@@ -3,6 +3,8 @@ from pathlib import Path
 import sys
 sys.path.insert(0,str(Path(__file__).resolve().parent.parent/'linux'))
 from petroam import CatBehavior
+import runpy
+runpy.run_path(str(Path(__file__).with_name('check_room_scene.py')))
 
 first,second=CatBehavior(1301),CatBehavior(6793)
 different=0

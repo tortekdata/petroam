@@ -1,0 +1,10 @@
+# id,x,y,cat_width,kind,neighbors (coordinates relative to the fitted room image)
+0,0.24,0.84,0.155,floor,1
+1,0.50,0.86,0.160,floor,0;2;3
+2,0.77,0.83,0.155,floor,1;6
+3,0.46,0.62,0.125,floor,1;4;5
+4,0.395,0.447,0.100,sofa,3;5
+5,0.515,0.447,0.100,sofa,3;4
+6,0.865,0.59,0.110,floor,2;7
+7,0.855,0.432,0.085,tree,6;8
+8,0.890,0.222,0.085,tree,7

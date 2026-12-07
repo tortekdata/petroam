@@ -1,0 +1,4 @@
+Edit generated with the built-in imagegen tool. MIT licensed with this repository.
+Input: room-living.png (original prompt in room-living.prompt.txt).
+
+Edit target: attached PetRoam living-room background. Precise-object-edit: REMOVE ONLY the small floor toys: the gray toy mouse and pink yarn ball at the far left, and feather wand and green ball at far right. Seamlessly restore the oak floor under those objects. Keep the room framing, camera, dimensions, sofa, cat basket, cat tree, every furniture edge and platform position, windows, plants, rug, shadows, colors and lighting unchanged. No new objects, animals, text or watermark. This is a game background with separately animated toys, so absolutely no toys painted on the floor.

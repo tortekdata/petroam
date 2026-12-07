@@ -70,3 +70,8 @@ Dette låser ikke PC-en. Flere stuer/bakgrunner er planlagt senere.
 Forhåndsvis åpner stuen med en gang, også når automatisk skjermsparer er av.
 Etter at menyen er lukket avslutter mus eller tastatur forhåndsvisningen.
 Samme stue vises på hver skjerm; bakgrunnen er ikke panoramisk.
+
+Stuen har egen målestokk, uavhengig av skrivebordets katte-størrelse. Kattene
+kan gå bort til sofaen og kattetreet, hoppe opp og legge seg. Ball og lekemus
+kan dyttes og jages. Kattene fordeles på skjermen de var på før skjermspareren.
+Skrivebordsplassering og størrelse gjenopprettes når stuen lukkes.

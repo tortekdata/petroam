@@ -10,9 +10,9 @@ ROOT=Path(__file__).resolve().parent.parent
 version=(ROOT/'VERSION').read_text().strip()
 if not re.fullmatch(r'\d+\.\d+\.\d+',version):raise SystemExit('Invalid VERSION')
 output=ROOT/'dist/arch-build';output.mkdir(parents=True,exist_ok=True)
-files=['LICENSE','VERSION','linux/petroam.py','tests/check_artwork.py','tests/check_behavior.py',
+files=['LICENSE','VERSION','linux/petroam.py','linux/room_scene.py','tests/check_artwork.py','tests/check_behavior.py','tests/check_room_scene.py',
        'packaging/linux/petroam','packaging/linux/petroam.desktop',
-       'assets/nero.png','assets/balder.png','assets/grooming.png','assets/room-living.png','assets/size.csv','assets/tray-nero.png']
+       'assets/nero.png','assets/balder.png','assets/grooming.png','assets/room-interactive.png','assets/room-scene.csv','assets/size.csv','assets/tray-nero.png']
 archive=output/f'petroam-{version}.tar.gz'
 with tarfile.open(archive,'w:gz',format=tarfile.GNU_FORMAT) as bundle:
     for name in files:

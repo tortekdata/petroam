@@ -13,8 +13,8 @@ using System.Reflection;
 [assembly: AssemblyTitle("PetRoam")]
 [assembly: AssemblyProduct("PetRoam")]
 [assembly: AssemblyDescription("Desktop companions with Nero and Balder")]
-[assembly: AssemblyVersion("0.1.6.0")]
-[assembly: AssemblyFileVersion("0.1.6.0")]
+[assembly: AssemblyVersion("0.1.7.0")]
+[assembly: AssemblyFileVersion("0.1.7.0")]
 
 // Each cat owns its decisions, animation clock and movement profile.
 class CatBehavior {
@@ -99,6 +99,7 @@ class PetWindow:Form {
  static int PoseGroup(int row){return row==2?1:row;}
  public void MatchBodySize(string[] metrics,int cat){poseRects=new RectangleF[16];foreach(string line in metrics){string[] parts=line.Split(',');int row=int.Parse(parts[0]),start=1+cat*4;float x=int.Parse(parts[start]),y=int.Parse(parts[start+1]),w=int.Parse(parts[start+2]),h=int.Parse(parts[start+3]),height=int.Parse(parts[9]);float scale=height/h;poseRects[row]=new RectangleF(96-(x+w/2)*scale,196-(y+h)*scale,192*scale,208*scale);}}
  void DrawPose(Graphics g,Rectangle dest,int row,int frame,float opacity){if(poseRects!=null){RectangleF logical=poseRects[row];dest=Rectangle.Round(new RectangleF(dest.X+logical.X*dest.Width/192f,dest.Y+logical.Y*dest.Height/208f,logical.Width*dest.Width/192f,logical.Height*dest.Height/208f));}using(ImageAttributes attributes=new ImageAttributes()){ColorMatrix matrix=new ColorMatrix();matrix.Matrix33=opacity;attributes.SetColorMatrix(matrix);g.DrawImage(atlas,dest,frame*CellWidth,row*208,CellWidth,208,GraphicsUnit.Pixel,attributes);}}
+ public void DrawScenePose(Graphics g,Rectangle dest,RoomResident resident){if(resident.Fade<1)DrawPose(g,dest,resident.PreviousRow,resident.PreviousFrame,1-resident.Fade);DrawPose(g,dest,resident.Row,resident.Frame,resident.Fade);}
  public void Render() {
   using(Bitmap frame=new Bitmap(Width,Height,PixelFormat.Format32bppArgb)) {
    using(Graphics g=Graphics.FromImage(frame)) {
@@ -120,9 +121,17 @@ class PetWindow:Form {
 
 class SaverWindow:Form {
  readonly Image room;
- public SaverWindow(Rectangle bounds,Image backdrop){room=backdrop;DoubleBuffered=true;FormBorderStyle=FormBorderStyle.None;ShowInTaskbar=false;TopMost=true;BackColor=Color.FromArgb(218,202,184);StartPosition=FormStartPosition.Manual;Bounds=bounds;}
- protected override void OnPaint(PaintEventArgs e){base.OnPaint(e);float scale=Math.Min(ClientSize.Width/(float)room.Width,ClientSize.Height/(float)room.Height);int width=(int)(room.Width*scale),height=(int)(room.Height*scale);e.Graphics.InterpolationMode=InterpolationMode.HighQualityBicubic;e.Graphics.DrawImage(room,new Rectangle((ClientSize.Width-width)/2,ClientSize.Height-height,width,height));}
+ Bitmap cachedBackdrop;
+ readonly PetWindow[] pets;public readonly RoomScene Scene;
+ public SaverWindow(Rectangle bounds,Image backdrop,PetWindow[] models,int[] identities){room=backdrop;pets=models;Scene=new RoomScene(Path.Combine(AppDomain.CurrentDomain.BaseDirectory,"assets","room-scene.csv"),identities,Guid.NewGuid().GetHashCode());DoubleBuffered=true;FormBorderStyle=FormBorderStyle.None;ShowInTaskbar=false;TopMost=true;BackColor=Color.FromArgb(218,202,184);StartPosition=FormStartPosition.Manual;Bounds=bounds;}
+ public void Advance(){Scene.Step();Invalidate();}
+ protected override void OnPaint(PaintEventArgs e){base.OnPaint(e);float scale=Math.Min(ClientSize.Width/(float)room.Width,ClientSize.Height/(float)room.Height);int width=(int)(room.Width*scale),height=(int)(room.Height*scale);Rectangle fitted=new Rectangle((ClientSize.Width-width)/2,ClientSize.Height-height,width,height);Graphics g=e.Graphics;if(cachedBackdrop==null||cachedBackdrop.Size!=ClientSize){if(cachedBackdrop!=null)cachedBackdrop.Dispose();cachedBackdrop=new Bitmap(ClientSize.Width,ClientSize.Height);using(Graphics background=Graphics.FromImage(cachedBackdrop)){background.Clear(BackColor);background.InterpolationMode=InterpolationMode.HighQualityBicubic;background.DrawImage(room,fitted);}}g.DrawImageUnscaled(cachedBackdrop,0,0);g.InterpolationMode=InterpolationMode.HighQualityBicubic;g.SmoothingMode=SmoothingMode.AntiAlias;
+  List<RoomResident> ordered=new List<RoomResident>(Scene.Cats);ordered.Sort(delegate(RoomResident a,RoomResident b){return a.Y.CompareTo(b.Y);});
+  foreach(RoomResident cat in ordered){float w=cat.Width*width,x=fitted.Left+cat.X*width,y=fitted.Top+cat.Y*height;using(Brush shadow=new SolidBrush(Color.FromArgb(cat.Jumping?15:35,45,30,20)))g.FillEllipse(shadow,x-w*0.3f,y-w*0.025f,w*0.6f,w*0.05f);pets[cat.Identity].DrawScenePose(g,Rectangle.Round(new RectangleF(x-w/2,y-w*196/192,w,w*208/192)),cat);}
+  for(int i=0;i<Scene.Toys.Length;i++){RoomToy toy=Scene.Toys[i];float x=fitted.Left+toy.X*width,y=fitted.Top+toy.Y*height,r=width*0.0075f;using(Brush shadow=new SolidBrush(Color.FromArgb(45,40,25,15)))g.FillEllipse(shadow,x-r,y-r*0.15f,r*2,r*0.5f);GraphicsState state=g.Save();g.TranslateTransform(x,y-r*0.55f);g.RotateTransform(toy.Angle*57.3f);if(i==0){using(Brush ball=new SolidBrush(Color.FromArgb(145,186,112)))g.FillEllipse(ball,-r,-r,r*2,r*2);using(Pen line=new Pen(Color.FromArgb(85,126,63),Math.Max(1,r*0.1f)))g.DrawArc(line,-r*0.65f,-r,r*1.1f,r*2,60,260);g.FillEllipse(Brushes.Honeydew,-r*0.45f,-r*0.55f,r*0.4f,r*0.3f);}else{using(Pen tail=new Pen(Color.LightCoral,Math.Max(1,r*0.15f)))g.DrawBezier(tail,-r,0,-r*2,r,-r*2,-r,-r*2.8f,0);g.FillEllipse(Brushes.Gray,-r*1.2f,-r*0.65f,r*2.4f,r*1.3f);g.FillEllipse(Brushes.LightPink,r*0.2f,-r,r*0.6f,r*0.8f);g.FillEllipse(Brushes.Black,r*0.8f,-r*0.2f,r*0.15f,r*0.15f);}g.Restore(state);}
+ }
  protected override bool ShowWithoutActivation {get{return true;}}
+ protected override void Dispose(bool disposing){if(disposing&&cachedBackdrop!=null){cachedBackdrop.Dispose();cachedBackdrop=null;}base.Dispose(disposing);}
  protected override CreateParams CreateParams {get{CreateParams p=base.CreateParams;p.ExStyle|=0x80|0x8000000;return p;}}
 }
 
@@ -147,7 +156,7 @@ class Cats:ApplicationContext {
  string settings=Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),"NeroDesktop","settings.txt");
  public Cats(){
   atlas=new Bitmap(Path.Combine(AppDomain.CurrentDomain.BaseDirectory,"assets","nero.png"));
-  roomBackdrop=new Bitmap(Path.Combine(AppDomain.CurrentDomain.BaseDirectory,"assets","room-living.png"));
+  roomBackdrop=new Bitmap(Path.Combine(AppDomain.CurrentDomain.BaseDirectory,"assets","room-interactive.png"));
   if(atlas.Width!=1536 || atlas.Height!=3328)throw new Exception("Nero-bildet har feil størrelse.");
   balderAtlas=new Bitmap(Path.Combine(AppDomain.CurrentDomain.BaseDirectory,"assets","balder.png"));
   if(balderAtlas.Width!=1536 || balderAtlas.Height!=3328)throw new Exception("Balder-bildet har feil størrelse.");
@@ -204,7 +213,8 @@ class Cats:ApplicationContext {
  void RefreshSaverMenu(){saverEnabledItem.Checked=screensaver;for(int i=0;i<SaverDelays.Length;i++)saverDelayItems[i].Checked=saverMinutes==SaverDelays[i];}
  void PreviewSaver(){paused=false;play=false;ApplyCursor();RefreshMenu();saverPreview=true;previewArmTick=tick+10;}
  bool SaverActive(uint idleMs,bool inputAvailable,uint lastInput,bool dragging){if(saverPreview){if(tick<=previewArmTick)previewInput=lastInput;else if(!inputAvailable||lastInput!=previewInput)saverPreview=false;}if(paused||play||dragging)saverPreview=false;return !paused&&!play&&!dragging&&(saverPreview||(screensaver&&inputAvailable&&idleMs>=(uint)saverMinutes*60000));}
- void UpdateScreensaver(bool active){if(!active){foreach(SaverWindow window in saverWindows)window.Dispose();saverWindows.Clear();return;}Screen[] screens=Screen.AllScreens;bool same=saverWindows.Count==screens.Length;for(int i=0;same&&i<screens.Length;i++)same=saverWindows[i].Bounds==screens[i].Bounds;if(same)return;UpdateScreensaver(false);foreach(Screen screen in screens){SaverWindow window=new SaverWindow(screen.Bounds,roomBackdrop);saverWindows.Add(window);window.Show();}foreach(PetWindow cat in cats)if(cat.Visible)cat.BringToFront();if(groomScene.Visible)groomScene.BringToFront();}
+ int[] RoomIdentities(Screen screen){List<int> identities=new List<int>();for(int i=0;i<cats.Length;i++)if((selected==2||selected==i)&&Screen.FromPoint(new Point((int)cats[i].X+cats[i].Width/2,(int)cats[i].Y+cats[i].Height/2)).Bounds==screen.Bounds)identities.Add(i);return identities.ToArray();}
+ void UpdateScreensaver(bool active){if(!active){foreach(SaverWindow window in saverWindows)window.Dispose();saverWindows.Clear();return;}Screen[] screens=Screen.AllScreens;bool same=saverWindows.Count==screens.Length;for(int i=0;same&&i<screens.Length;i++)same=saverWindows[i].Bounds==screens[i].Bounds;if(same)return;UpdateScreensaver(false);foreach(Screen screen in screens){SaverWindow window=new SaverWindow(screen.Bounds,roomBackdrop,cats,RoomIdentities(screen));saverWindows.Add(window);window.Show();}foreach(PetWindow cat in cats)if(cat.Visible)cat.BringToFront();if(groomScene.Visible)groomScene.BringToFront();}
  bool Save(string[] names=null){try{AtomicSettings.Write(settings,SettingsLines(names));return true;}catch(Exception error){if(showSaveErrors)MessageBox.Show("Innstillingene ble ikke lagret. Forrige lagrede valg er beholdt.\n"+error.Message,"PetRoam",MessageBoxButtons.OK,MessageBoxIcon.Warning);return false;}}
  bool TryRename(int index,string value){string[] candidate=(string[])petNames.Clone();candidate[index]=PetNames.Clean(value,petNames[index]);if(!Save(candidate))return false;petNames=candidate;RefreshMenu();return true;}
  void ApplyNames(){for(int i=0;i<2;i++){cats[i].DisplayName=petNames[i];cats[i].Text=petNames[i];choices[i].Text=petNames[i].Replace("&","&&");renameItems[i].Text="Endre navn på "+petNames[i].Replace("&","&&");}groomScene.DisplayName=petNames[0]+" og "+petNames[1];}
@@ -218,6 +228,7 @@ class Cats:ApplicationContext {
   bool dragging=Array.Exists(cats,delegate(PetWindow c){return c.Dragging;});
   bool shift=(Control.ModifierKeys&Keys.Shift)!=0;
   UpdateScreensaver(SaverActive(idleMs,inputAvailable,input.time,dragging));
+  if(saverWindows.Count>0){pair=0;groomScene.Hide();foreach(PetWindow pet in cats)pet.Hide();foreach(SaverWindow window in saverWindows)window.Advance();return;}
   if(dragging)dragVisibleUntil=tick+250;
   bool showPets=always||play||idle||saverPreview||shift||tick<dragVisibleUntil;
   bool bothActive=!paused&&!play&&!dragging&&selected==2&&(always||idle||saverPreview);
@@ -271,7 +282,9 @@ class Cats:ApplicationContext {
   try {
    timer.Stop();always=true;selected=2;
    bool savedSaver=screensaver;int savedMinutes=saverMinutes;screensaver=true;saverMinutes=5;if(SaverActive(299999,true,10,false)||!SaverActive(300000,true,10,false)||SaverActive(0,true,11,false))throw new Exception("Feil skjermsparer-ventetid");screensaver=false;PreviewSaver();if(!SaverActive(0,true,12,false))throw new Exception("Forhåndsvisning startet ikke");tick=previewArmTick+1;if(!SaverActive(1000,true,12,false)||SaverActive(0,true,13,false))throw new Exception("Forhåndsvisning reagerer ikke på aktivitet");if(screensaver||saverMinutes!=5||ReadSaverMinutes("0")!=1||ReadSaverMinutes("15")!=15)throw new Exception("Skjermsparer-valg endret feil");screensaver=savedSaver;saverMinutes=savedMinutes;RefreshSaverMenu();
-   UpdateScreensaver(true);if(saverWindows.Count!=Screen.AllScreens.Length||saverWindows[0].BackColor==Color.Black||!saverWindows[0].Visible)throw new Exception("Skjermsparer mangler bakgrunn");UpdateScreensaver(false);if(saverWindows.Count!=0)throw new Exception("Skjermsparer lukket ikke");
+   UpdateScreensaver(true);if(saverWindows.Count!=Screen.AllScreens.Length||saverWindows[0].BackColor==Color.Black||!saverWindows[0].Visible)throw new Exception("Skjermsparer mangler bakgrunn");UpdateScreensaver(false);if(saverWindows.Count!=0)throw new Exception("Skjermsparer lukket ikke");screensaver=false;
+   RoomScene roomTest=new RoomScene(Path.Combine(AppDomain.CurrentDomain.BaseDirectory,"assets","room-scene.csv"),new[]{0,1},42);int differentRoom=0,jumps=0;for(int step=0;step<50000;step++){roomTest.Step();if(roomTest.Cats[0].Phase!=roomTest.Cats[1].Phase||roomTest.Cats[0].Goal!=roomTest.Cats[1].Goal)differentRoom++;foreach(RoomResident resident in roomTest.Cats){if(resident.Jumping)jumps++;if(resident.X<0.08||resident.X>0.96||resident.Y<0.10||resident.Y>0.96||resident.Width<0.08||resident.Width>0.17)throw new Exception("Katt utenfor stuen eller feil målestokk");if(resident.Phase=="rest"&&(Math.Abs(resident.X-roomTest.Nodes[resident.Node].X)>0.001||Math.Abs(resident.Y-roomTest.Nodes[resident.Node].Y)>0.001))throw new Exception("Katt landet ikke på møbelet");}}foreach(RoomResident resident in roomTest.Cats)if(!resident.Visited.IsSupersetOf(new[]{"floor","sofa","tree"})||resident.Landings<20)throw new Exception("Møbler ble ikke brukt");if(differentRoom<30000||jumps<100||Array.Exists(roomTest.Toys,delegate(RoomToy toy){return toy.Hits<3;}))throw new Exception("Mangler uavhengige romaktiviteter eller leker");
+   if(Environment.GetEnvironmentVariable("PETROAM_SCENE_PREVIEW")=="1"){string output=Path.Combine(AppDomain.CurrentDomain.BaseDirectory,"dist");Directory.CreateDirectory(output);using(SaverWindow preview=new SaverWindow(new Rectangle(0,0,1672,941),roomBackdrop,cats,new[]{0,1})){for(int i=0;i<2;i++){RoomResident resident=preview.Scene.Cats[i];RoomNode node=preview.Scene.Nodes[i==0?4:7];resident.X=node.X;resident.Y=node.Y;resident.Width=node.Width;resident.Row=i==0?13:11;}using(Bitmap bitmap=new Bitmap(preview.Width,preview.Height)){preview.DrawToBitmap(bitmap,new Rectangle(0,0,bitmap.Width,bitmap.Height));bitmap.Save(Path.Combine(output,"room-scene-preview.png"));}for(int i=0;i<2;i++){RoomResident resident=preview.Scene.Cats[i];RoomNode node=preview.Scene.Nodes[i==0?0:2];resident.X=node.X;resident.Y=node.Y;resident.Width=node.Width;resident.Row=i==0?0:13;}using(Bitmap bitmap=new Bitmap(preview.Width,preview.Height)){preview.DrawToBitmap(bitmap,new Rectangle(0,0,bitmap.Width,bitmap.Height));bitmap.Save(Path.Combine(output,"room-floor-preview.png"));}}}
    PetWindow dragged=cats[0];Rectangle dragArea=Screen.PrimaryScreen.WorkingArea;dragged.X=dragArea.Left+20;dragged.Y=dragArea.Top+20;dragged.BeginDrag(new Point((int)dragged.X+10,(int)dragged.Y+10));dragged.DragTo(new Point(dragArea.Left+110,dragArea.Top+110));if(dragged.X!=dragArea.Left+100||dragged.Y!=dragArea.Top+100)throw new Exception("Dra-offset");dragged.DragTo(new Point(dragArea.Left,dragArea.Top));if(dragged.X!=dragArea.Left||dragged.Y!=dragArea.Top)throw new Exception("Dra utenfor skjermen");dragged.EndDrag();if(dragged.Dragging||dragged.ManualFloor!=dragArea.Top)throw new Exception("Dra-slipp");sizeIndex=1;dragged.Behavior.State=0;dragged.Behavior.Until=10000;Step(null,EventArgs.Empty);if(dragged.Y!=dragArea.Top)throw new Exception("Slippsted ble glemt");dragged.ManualFloor=null;
    CatBehavior first=new CatBehavior(1301),second=new CatBehavior(6793);int different=0;
    for(int step=0;step<15000;step++){first.Tick();second.Tick();first.AdvanceActivity();second.AdvanceActivity();if(first.State!=second.State)different++;}

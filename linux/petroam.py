@@ -10,7 +10,8 @@ import sys
 import tempfile
 import subprocess
 from PyQt5.QtCore import Qt, QTimer, QPoint, QLockFile, QRectF
-from PyQt5.QtGui import QPixmap, QPainter, QIcon, QCursor, QColor
+from PyQt5.QtGui import QPixmap, QPainter, QIcon, QCursor, QColor, QPen, QPainterPath
+from room_scene import RoomScene
 from PyQt5.QtWidgets import QApplication, QWidget, QSystemTrayIcon, QMenu, QActionGroup, QInputDialog, QMessageBox
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -160,9 +161,10 @@ class X11:
 
 
 class Saver(QWidget):
-    def __init__(self,bounds,room):
+    def __init__(self,bounds,room,models,identities):
         super().__init__(None,Qt.Tool|Qt.FramelessWindowHint|Qt.WindowStaysOnTopHint|Qt.WindowDoesNotAcceptFocus)
         self.room=room
+        self.cached_room=None;self.models=models;self.scene=RoomScene(ASSETS/'room-scene.csv',identities)
         self.setAttribute(Qt.WA_ShowWithoutActivating)
         self.setGeometry(bounds)
 
@@ -170,7 +172,35 @@ class Saver(QWidget):
         painter=QPainter(self);painter.fillRect(self.rect(),QColor(218,202,184))
         painter.setRenderHint(QPainter.SmoothPixmapTransform)
         size=self.room.size().scaled(self.size(),Qt.KeepAspectRatio)
-        painter.drawPixmap(QRectF((self.width()-size.width())/2,self.height()-size.height(),size.width(),size.height()),self.room,QRectF(self.room.rect()))
+        fitted=QRectF((self.width()-size.width())/2,self.height()-size.height(),size.width(),size.height())
+        if self.cached_room is None or self.cached_room.size()!=size:self.cached_room=self.room.scaled(size,Qt.KeepAspectRatio,Qt.SmoothTransformation)
+        painter.drawPixmap(fitted,self.cached_room,QRectF(self.cached_room.rect()))
+        painter.setRenderHint(QPainter.Antialiasing)
+        for cat in sorted(self.scene.cats,key=lambda c:c.y):
+            width=cat.width*fitted.width();x=fitted.left()+cat.x*fitted.width();y=fitted.top()+cat.y*fitted.height()
+            painter.setPen(Qt.NoPen);painter.setBrush(QColor(45,30,20,15 if cat.jump else 35))
+            painter.drawEllipse(QRectF(x-width*0.3,y-width*0.025,width*0.6,width*0.05))
+            dest=QRectF(x-width/2,y-width*196/192,width,width*208/192)
+            if cat.fade<1:
+                painter.setOpacity(1-cat.fade);self.models[cat.identity].draw_pose(painter,cat.previous_row,cat.previous_frame,dest)
+            painter.setOpacity(cat.fade);self.models[cat.identity].draw_pose(painter,cat.row,cat.frame,dest);painter.setOpacity(1)
+        for i,toy in enumerate(self.scene.toys):
+            x=fitted.left()+toy.x*fitted.width();y=fitted.top()+toy.y*fitted.height();r=fitted.width()*0.0075
+            painter.setPen(Qt.NoPen);painter.setBrush(QColor(40,25,15,45));painter.drawEllipse(QRectF(x-r,y-r*0.15,r*2,r*0.5))
+            painter.save();painter.translate(x,y-r*0.55);painter.rotate(toy.angle*57.3)
+            if i==0:
+                painter.setBrush(QColor(145,186,112));painter.drawEllipse(QRectF(-r,-r,r*2,r*2))
+                painter.setPen(QPen(QColor(85,126,63),max(1,r*0.1)));painter.drawArc(QRectF(-r*0.65,-r,r*1.1,r*2),60*16,260*16)
+                painter.setPen(Qt.NoPen);painter.setBrush(QColor('honeydew'));painter.drawEllipse(QRectF(-r*0.45,-r*0.55,r*0.4,r*0.3))
+            else:
+                path=QPainterPath();path.moveTo(-r,0);path.cubicTo(-r*2,r,-r*2,-r,-r*2.8,0)
+                painter.setPen(QPen(QColor('lightcoral'),max(1,r*0.15)));painter.drawPath(path);painter.setPen(Qt.NoPen)
+                painter.setBrush(QColor('gray'));painter.drawEllipse(QRectF(-r*1.2,-r*0.65,r*2.4,r*1.3))
+                painter.setBrush(QColor('lightpink'));painter.drawEllipse(QRectF(r*0.2,-r,r*0.6,r*0.8))
+                painter.setBrush(QColor('black'));painter.drawEllipse(QRectF(r*0.8,-r*0.2,r*0.15,r*0.15))
+            painter.restore()
+
+    def advance(self):self.scene.step();self.update()
 
 
 class Pet(QWidget):
@@ -229,11 +259,11 @@ class Pet(QWidget):
     def mouseReleaseEvent(self,event):
         if event.button()==Qt.LeftButton:self.end_drag()
 
-    def draw_pose(self,p,row,frame):
+    def draw_pose(self,p,row,frame,dest=None):
+        dest=QRectF(0,0,self.width(),self.height()-18) if dest is None else dest
         if self.pose_rects:
             x,y,w,h=self.pose_rects[row]
-            dest=QRectF(x*self.width()/192,y*(self.height()-18)/208,w*self.width()/192,h*(self.height()-18)/208)
-        else:dest=QRectF(0,0,self.width(),self.height()-18)
+            dest=QRectF(dest.x()+x*dest.width()/192,dest.y()+y*dest.height()/208,w*dest.width()/192,h*dest.height()/208)
         p.drawPixmap(dest,self.atlas,QRectF(frame*self.cell_width,row*208,self.cell_width,208))
 
     def paintEvent(self, event):
@@ -283,7 +313,7 @@ class Companions:
         self.names=['Nero','Balder']
         self.screensaver=False;self.saver_windows=[]
         self.saver_minutes=1;self.saver_preview=False;self.preview_arm_tick=0;self.preview_idle=0
-        self.room=QPixmap(str(ASSETS/'room-living.png'))
+        self.room=QPixmap(str(ASSETS/'room-interactive.png'))
         if self.room.isNull():raise RuntimeError('Missing living-room backdrop')
         if not smoke or config_path is not None:
             try:
@@ -456,7 +486,8 @@ class Companions:
         self.saver_windows=[]
         if active:
             for rect in bounds:
-                window=Saver(rect,self.room);window.show();self.saver_windows.append(window)
+                identities=[i for i,p in enumerate(self.pets) if self.selected in (i,2) and (QApplication.screenAt(QPoint(round(p.xpos+p.width()/2),round(p.ypos+p.height()/2))) or QApplication.primaryScreen()).geometry()==rect]
+                window=Saver(rect,self.room,self.pets,identities);window.show();self.saver_windows.append(window)
             for pet in (*self.pets,self.groom):
                 if pet.isVisible():pet.raise_()
 
@@ -468,6 +499,11 @@ class Companions:
         dragging=any(p.dragging for p in self.pets)
         idle_ms=self.x11.idle();idle=idle_ms>=60000
         self.update_screensaver(self.saver_active(idle_ms,dragging))
+        if self.saver_windows:
+            self.pair=0;self.groom.hide();self.laser.hide()
+            for pet in self.pets:pet.hide()
+            for window in self.saver_windows:window.advance()
+            return
         if dragging:self.drag_visible_until=self.tick+250
         visible = not self.paused and (self.always or self.play or self.saver_preview or shift or self.tick<self.drag_visible_until or idle)
         index=(self.tick//100)%2 if self.selected==2 else self.selected
@@ -579,7 +615,7 @@ class Companions:
 
 
 def main():
-    app=QApplication(sys.argv);app.setApplicationName('PetRoam');app.setApplicationVersion('0.1.6');app.setQuitOnLastWindowClosed(False)
+    app=QApplication(sys.argv);app.setApplicationName('PetRoam');app.setApplicationVersion('0.1.7');app.setQuitOnLastWindowClosed(False)
     smoke='--smoke-test' in sys.argv
     lock=QLockFile(str(Path(os.environ.get('XDG_RUNTIME_DIR','/tmp'))/('nero-balder-'+str(os.getuid())+'.lock')))
     if not lock.tryLock(0):

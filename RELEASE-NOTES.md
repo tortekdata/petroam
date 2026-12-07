@@ -1,19 +1,26 @@
-PetRoam v0.1.6 — Screensaver controls and preview.
+PetRoam v0.1.7 — Room scale and interactive furniture and toys.
 
-The tray menu now has a dedicated Skjermsparer submenu with Aktivert, Start etter
-(1, 5, 10, 15 or 30 minutes), and Forhåndsvis. Enabled state and delay persist.
-Existing settings retain the one-minute delay. Preview works with automatic
-startup disabled, does not change saved choices, and dismisses on new input
-after a short menu-close grace period. The same room repeats on each monitor.
-Linux support requires X11. Includes delay boundary, preview input, and settings
-reload regression tests.
+Screensaver cats now scale with the fitted room, independently of the desktop
+size option. They choose activities independently, walk to furniture, jump onto
+the sofa and two cat-tree levels, and loaf, lie down or sleep on those surfaces.
+A ball and toy mouse respond to paw contact, roll, slow down and can be chased.
+The room artwork no longer contains fixed copies of these toys.
+
+The same room repeats per monitor. Cats use the room on their desktop monitor
+and are not cloned. Closing the screensaver restores desktop positions and
+sizes. The existing saved delay and preview controls are retained. Background
+selection and a panoramic multi-monitor room remain future work.
+
+Validation includes both ports, reachable furniture routes, exact landings,
+50,000 simulation steps, independent decisions, toy contact/motion, and visual
+checks of room-relative size and furniture placement.
 
 Downloads:
-- Windows installer: `PetRoam-0.1.6-Setup.exe`
+- Windows installer: `PetRoam-0.1.7-Setup.exe`
 - Windows without installation: `PetRoam-Windows-portable.zip`
-- Debian/Ubuntu/Mint: `petroam_0.1.6_all.deb`
-- Arch Linux: `petroam-0.1.6-1-any.pkg.tar.zst`
-- Arch source package / PKGBUILD: `petroam-0.1.6-1.src.tar.gz`
+- Debian/Ubuntu/Mint: `petroam_0.1.7_all.deb`
+- Arch Linux: `petroam-0.1.7-1-any.pkg.tar.zst`
+- Arch source package / PKGBUILD: `petroam-0.1.7-1.src.tar.gz`
 - Checksums: `SHA256SUMS.txt`
 
 The app, shortcuts, packages and GitHub project now use the name PetRoam.
@@ -22,7 +29,7 @@ Debian package replaces the earlier `nero-og-balder` package.
 
 Arch packages are built with makepkg as a regular user, then installed and
 smoke-tested in an Arch container before publication. Install the downloaded
-package with `sudo pacman -U ./petroam-0.1.6-1-any.pkg.tar.zst`. AUR publication
+package with `sudo pacman -U ./petroam-0.1.7-1-any.pkg.tar.zst`. AUR publication
 is not configured. X11 and a tray host are needed for full Linux functionality.
 
 The README and About dialog state the no-warranty and liability disclaimer
