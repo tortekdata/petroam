@@ -9,9 +9,9 @@ import random
 import sys
 import tempfile
 import subprocess
-from PyQt5.QtCore import Qt, QTimer, QPoint, QLockFile, QRectF
-from PyQt5.QtGui import QPixmap, QPainter, QIcon, QCursor, QColor, QPen, QPainterPath
-from room_scene import RoomScene
+from PyQt5.QtCore import Qt, QTimer, QPoint, QLockFile, QRectF, QUrl
+from PyQt5.QtGui import QPixmap, QPainter, QIcon, QCursor, QColor, QPen, QPainterPath, QDesktopServices
+from room_scene import RoomScene, CatGaze
 from PyQt5.QtWidgets import QApplication, QWidget, QSystemTrayIcon, QMenu, QActionGroup, QInputDialog, QMessageBox
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -42,6 +42,7 @@ def atomic_save(path,data):
 class CatBehavior:
     def __init__(self, seed=None):
         self.random=random.Random(seed)
+        self.gaze=CatGaze(seed)
         self.walk_speed=self.random.uniform(1.25,2.7)
         self.run_speed=self.random.uniform(5,9)
         self.animation_rate=self.random.uniform(0.8,1.2)
@@ -190,9 +191,9 @@ class Saver(QWidget):
         for kind,item in self.scene.depth_order():
             if kind=='cat':
                 cat=item;width=cat.width*fitted.width();x=fitted.left()+cat.x*fitted.width();y=fitted.top()+cat.y*fitted.height()
-                painter.setPen(Qt.NoPen);painter.setBrush(QColor(45,30,20,15 if cat.jump else 35))
+                painter.setPen(Qt.NoPen);painter.setBrush(QColor(45,30,20,15 if cat.jump or cat.hop>0 else 35))
                 painter.drawEllipse(QRectF(x-width*0.3,y-width*0.025,width*0.6,width*0.05))
-                dest=QRectF(x-width/2,y-width*196/192,width,width*208/192)
+                dest=QRectF(x-width/2,y-cat.hop*fitted.height()-width*196/192,width,width*208/192)
                 if cat.fade<1:
                     painter.setOpacity(1-cat.fade);self.models[cat.identity].draw_pose(painter,cat.previous_row,cat.previous_frame,dest)
                 painter.setOpacity(cat.fade);self.models[cat.identity].draw_pose(painter,cat.row,cat.frame,dest);painter.setOpacity(1)
@@ -213,7 +214,11 @@ class Saver(QWidget):
                     painter.setBrush(QColor('black'));painter.drawEllipse(QRectF(r*0.8,-r*0.2,r*0.15,r*0.15))
                 painter.restore()
 
-    def advance(self):self.scene.step();self.update()
+        if self.scene.fly.active and 0<=self.scene.fly.x<=1:
+            radius=max(1,min(2.5,fitted.width()*0.0011));painter.setPen(Qt.NoPen);painter.setBrush(QColor('black'))
+            painter.drawEllipse(QRectF(fitted.left()+self.scene.fly.x*fitted.width()-radius,fitted.top()+self.scene.fly.y*fitted.height()-radius,radius*2,radius*2))
+
+    def advance(self,allow_fly=True):self.scene.step(allow_fly);self.update()
 
 
 class Pet(QWidget):
@@ -347,6 +352,7 @@ class Companions:
                 pass
         self.play = self.paused = self.laser_enabled = False
         self.pair,self.pair_until,self.pair_next=0,0,1500
+        self.contact_until=self.next_contact=0;self.was_contact=False
         self.pair_leader,self.pair_lag,self.both_were_active=0,12,False
         self.x11 = X11()
         if not self.x11.display:
@@ -360,6 +366,7 @@ class Companions:
                 row=values[0];x,y,w,h=values[1+i*4:5+i*4];scale=values[9]/h
                 pet.pose_rects[row]=(96-(x+w/2)*scale,196-(y+h)*scale,192*scale,208*scale)
                 pet.body_rects[row]=(96-w*scale/2,196-values[9],w*scale,values[9])
+            pet.identity=i
         for pet in self.pets:
             if pet.atlas.isNull() or pet.atlas.width()!=1536 or pet.atlas.height()!=3328:
                 raise RuntimeError('Missing or invalid cat atlas: '+pet.name)
@@ -413,6 +420,7 @@ class Companions:
         saver_menu.addAction('Forhåndsvis',self.preview_saver)
         self.pause_action=self.check('Pause / skjul kattene', False, self.pause)
         self.menu.addSeparator()
+        self.menu.addAction('Oppdateringer …',self.open_updates)
         self.menu.addAction('Om PetRoam',lambda:QMessageBox.information(None,'PetRoam','PetRoam v'+app.applicationVersion()+'\n\nProgramvaren leveres som den er, uten garanti, og brukes på eget ansvar. Opphavspersoner og bidragsytere fraskriver seg ansvar i den grad gjeldende lov tillater det. Se LICENSE for MIT-vilkårene.'))
         self.menu.addAction('Avslutt', app.quit)
         self.tray = QSystemTrayIcon(self.icons[self.selected % 2], app)
@@ -431,6 +439,22 @@ class Companions:
     def check(self, title, value, callback):
         a = self.menu.addAction(title); a.setCheckable(True); a.setChecked(value); a.toggled.connect(callback)
         return a
+
+    def open_updates(self):
+        url='https://github.com/tortekdata/petroam/releases'
+        if not QDesktopServices.openUrl(QUrl(url)):
+            QMessageBox.information(None,'PetRoam','Last ned ny versjon fra:\n'+url)
+
+    def update_contact(self,active):
+        if not active or self.pair:self.was_contact=False;self.contact_until=0;return
+        a,b=self.pets
+        near=all(p.behavior.state!=3 and not p.behavior.settle for p in self.pets) and abs((a.xpos+a.width()/2)-(b.xpos+b.width()/2))<(a.width()+b.width())*0.42 and abs((a.ypos+a.height())-(b.ypos+b.height()))<35
+        if near and not self.was_contact and self.tick>=self.next_contact:
+            self.next_contact=self.tick+random.randrange(400,1000)
+            if random.random()<0.40:
+                self.contact_until=self.tick+random.randrange(25,65)
+                for pet in self.pets:pet.behavior.gaze.next_focus=0
+        self.was_contact=near
 
     def save(self,names=None):
         try:
@@ -521,7 +545,7 @@ class Companions:
         if self.saver_windows:
             self.pair=0;self.groom.hide();self.laser.hide()
             for pet in self.pets:pet.hide()
-            for window in self.saver_windows:window.advance()
+            for window in self.saver_windows:window.advance(not any(other is not window and other.scene.fly.active for other in self.saver_windows))
             return
         if dragging:self.drag_visible_until=self.tick+250
         keep_visible_for_drag=shift and any(p.isVisible() for p in self.pets)
@@ -534,11 +558,12 @@ class Companions:
         self.laser.setVisible(visible and self.play and self.laser_enabled)
         if self.laser.isVisible(): self.laser.move(point.x()-8, point.y()-8)
         both_active=visible and self.selected==2 and not self.play and not dragging
+        self.update_contact(both_active)
         if both_active and not self.both_were_active:self.pair_next=self.tick+random.randrange(1500,3000)
         self.both_were_active=both_active
         if self.pair and (self.tick>=self.pair_until or not both_active):
             self.pair=0;self.pair_next=self.tick+random.randrange(1500,4500)
-        if both_active and not self.pair and self.tick>=self.pair_next:
+        if both_active and not self.pair and self.tick>=self.contact_until and self.tick>=self.pair_next:
             left,right=self.pets
             nearby=abs(left.xpos-right.xpos)<450 and abs(left.ypos-right.ypos)<250
             awake=all(p.behavior.state!=3 and not p.behavior.settle for p in self.pets)
@@ -564,7 +589,8 @@ class Companions:
                 width=round(58+158*pet.depth)
             else: width=(96,144,216)[self.size]
             pet.resize_pet(width)
-            if self.play:
+            if self.tick<self.contact_until and both_active:pet.row=pet.frame=0;behavior.until+=1
+            elif self.play:
                 if behavior.clock>=behavior.next_react:
                     behavior.play_target=(max(area.left(),min(area.right()-pet.width(),point.x()-pet.width()/2+math.sin(behavior.animation_clock*0.035)*30)),max(area.top(),min(area.bottom()-pet.height(),point.y()-pet.height()/2)))
                     behavior.next_react=behavior.clock+behavior.random.randrange(3,11)
@@ -606,6 +632,12 @@ class Companions:
                     if 0<=elapsed<6:pet.frame=(1,2,3,3,4,5)[elapsed]
             pet.xpos=max(area.left(),min(area.right()-pet.width(),pet.xpos))
             pet.ypos=max(area.top(),min(area.bottom()-pet.height(),pet.ypos))
+            if pet.row==0 and pet.frame==0 and (self.play or behavior.effective_state<2 or self.tick<self.contact_until):
+                other=self.pets[1-i];focus=self.play or (other.isVisible() and (self.tick<self.contact_until or behavior.clock%200<90))
+                if self.play:dx=point.x()-(pet.xpos+pet.width()/2);dy=point.y()-(pet.ypos+pet.height()*0.3)
+                else:dx=(other.xpos+other.width()/2)-(pet.xpos+pet.width()/2);dy=(other.ypos+other.height()*0.3)-(pet.ypos+pet.height()*0.3)
+                pose=behavior.gaze.pose(behavior.clock,dx,dy,focus,i)
+                if pose is not None:pet.row,pet.frame=pose
             if self.selected==2 and self.pair!=1:
                 other=self.pets[1-i]
                 if other.isVisible() and pet.body_bounds().intersects(other.body_bounds()):
@@ -663,7 +695,7 @@ class Companions:
 
 
 def main():
-    app=QApplication(sys.argv);app.setApplicationName('PetRoam');app.setApplicationVersion('0.1.9');app.setQuitOnLastWindowClosed(False)
+    app=QApplication(sys.argv);app.setApplicationName('PetRoam');app.setApplicationVersion('0.1.10');app.setQuitOnLastWindowClosed(False)
     smoke='--smoke-test' in sys.argv
     lock=QLockFile(str(Path(os.environ.get('XDG_RUNTIME_DIR','/tmp'))/('nero-balder-'+str(os.getuid())+'.lock')))
     if not lock.tryLock(0):
@@ -675,6 +707,9 @@ def main():
         assert blocked.returncode==2 and 'instance lock' in blocked.stderr,'occupied lock produced a false test pass'
         cats.always=True;cats.selected=2
         from unittest.mock import patch
+        with patch.object(QDesktopServices,'openUrl',return_value=True) as open_page:
+            cats.open_updates()
+            assert open_page.call_args[0][0].toString()=='https://github.com/tortekdata/petroam/releases','update menu opened an unexpected page'
         actual_idle=cats.x11.idle
         try:
             cats.always=False;cats.x11.idle=lambda:0

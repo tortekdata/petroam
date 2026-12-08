@@ -1,16 +1,33 @@
-PetRoam v0.1.9 — Shift no longer reveals hidden cats.
+PetRoam v0.1.10 — Looking around, random fly visits, greetings and updates.
 
-Typing with Shift no longer brings pets onto the desktop. Shift + left drag
-still works for pets that are already visible. Holding Shift keeps an already
-visible pet available long enough to grab it; hidden pets remain hidden.
-The change applies to Windows and Linux.
+Awake seated cats now use directional head-turn poses, with separate reaction
+and holding times. They can watch pointer play, moving toys and their brother.
+Sleeping and grooming animations are left alone.
+
+The screensaver may receive a rare fly visit at random times. It enters from a
+room edge and attracts one awake resting cat, which can descend from furniture,
+follow it with its head, chase it and make small pounces. It leaves after a
+short visit and is absent while inactive. Sleeping cats are not chosen, and
+rooms coordinate so only one fly visit starts at a time across monitors.
+
+Oppdateringer in the Windows and Linux tray menus opens the official download
+page in the browser. Updating remains a manual package/installer operation;
+there is no automatic version check, download or installation.
+
+Tests cover head direction and independent timing, fly arrival/departure,
+random visit delays, one hunter, protected sleep and the update destination,
+in addition to the existing room, sizing, settings and package checks.
+
+Awake cats may also give a short, occasional greeting at close encounters.
+The greeting has a cooldown and leaves sleeping cats alone. Coordinated tail,
+ear and whole-body language is documented as the next step, not included here.
 
 Downloads:
-- Windows installer: `PetRoam-0.1.9-Setup.exe`
+- Windows installer: `PetRoam-0.1.10-Setup.exe`
 - Windows without installation: `PetRoam-Windows-portable.zip`
-- Debian/Ubuntu/Mint: `petroam_0.1.9_all.deb`
-- Arch Linux: `petroam-0.1.9-1-any.pkg.tar.zst`
-- Arch source package / PKGBUILD: `petroam-0.1.9-1.src.tar.gz`
+- Debian/Ubuntu/Mint: `petroam_0.1.10_all.deb`
+- Arch Linux: `petroam-0.1.10-1-any.pkg.tar.zst`
+- Arch source package / PKGBUILD: `petroam-0.1.10-1.src.tar.gz`
 - Checksums: `SHA256SUMS.txt`
 
 The app, shortcuts, packages and GitHub project now use the name PetRoam.
@@ -19,7 +36,7 @@ Debian package replaces the earlier `nero-og-balder` package.
 
 Arch packages are built with makepkg as a regular user, then installed and
 smoke-tested in an Arch container before publication. Install the downloaded
-package with `sudo pacman -U ./petroam-0.1.9-1-any.pkg.tar.zst`. AUR publication
+package with `sudo pacman -U ./petroam-0.1.10-1-any.pkg.tar.zst`. AUR publication
 is not configured. X11 and a tray host are needed for full Linux functionality.
 
 The README and About dialog state the no-warranty and liability disclaimer

@@ -47,3 +47,11 @@ perspective does not change desktop size, depth mode or saved preferences.
 
 Use is at your own risk. Authors and contributors disclaim liability to the
 extent permitted by applicable law; non-excludable liability remains. See LICENSE.
+
+HEAD TURNS, FLY VISITS AND UPDATES
+Awake seated cats look around and follow activity with independent timing.
+A small fly can visit the screensaver at random, rare intervals and attract one
+awake cat. It leaves completely between visits and does not wake sleeping cats.
+Oppdateringer in the tray menu opens the official download page in your browser.
+Download and install the appropriate package manually. No background update
+checks or automatic installation are performed.

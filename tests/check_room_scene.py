@@ -4,7 +4,7 @@ import math
 import sys
 import csv
 sys.path.insert(0,str(Path(__file__).resolve().parent.parent/'linux'))
-from room_scene import RoomScene
+from room_scene import RoomScene, CatGaze
 
 root=Path(__file__).resolve().parent.parent
 scene=RoomScene(root/'assets/room-scene.csv',[0,1],42)
@@ -67,3 +67,53 @@ back_cat=scene.cats[1];back_cat.y=0.74
 order=scene.depth_order()
 assert order.index(('cat',back_cat))<order.index(('toy',floor_toy))
 print('PASS: room scale, furniture routes, jump landings, independent schedules and rolling toys')
+
+gaze=CatGaze(42);gaze.next_focus=0
+assert gaze.pose(0,-1,0,True)==(10,2)
+assert gaze.pose(11,-1,0,True)==(10,4),'left turn never settled'
+assert gaze.pose(100,1,0,True,1)==(9,2)
+assert gaze.pose(111,1,0,True,1)==(9,6),'Balder did not turn toward the right'
+assert CatGaze.toward(0,-1)==3 and CatGaze.toward(0,1)==4
+first,second=CatGaze(31),CatGaze(85)
+assert sum(first.pose(t)!=second.pose(t) for t in range(1500))>200,'head turns became synchronized'
+
+hunt=RoomScene(root/'assets/room-scene.csv',[0,1],10)
+for cat in hunt.cats:cat.rest_row=11;cat.until=10000
+hunt.fly.next_visit=1;hunt.step()
+assert hunt.fly.active and hunt.fly.identity in (0,1)
+owner=hunt.fly.identity;owner_turns=0;hops=0
+while hunt.fly.active:
+    assert len([c for c in hunt.cats if c.phase=='fly'])<=1
+    assert all(c.identity==owner for c in hunt.cats if c.phase=='fly')
+    owner_turns+=any(c.identity==owner and c.row in (9,10) for c in hunt.cats)
+    hops+=any(c.hop>0 for c in hunt.cats)
+    hunt.step()
+assert owner_turns>0 and hops>0,'fly did not attract head tracking and hunting'
+assert hunt.fly.identity==-1 and 4500<=hunt.fly.next_visit-hunt.clock<13500
+blocked=RoomScene(root/'assets/room-scene.csv',[0,1],20)
+for cat in blocked.cats:cat.rest_row=13;cat.until=10000
+blocked.fly.next_visit=1
+for _ in range(200):
+    blocked.step();assert not blocked.fly.active
+    assert all(c.row==13 for c in blocked.cats),'fly or gaze woke a sleeping cat'
+blocked.cats[0].rest_row=11;blocked.fly.next_visit=blocked.clock+1
+blocked.step(False);assert not blocked.fly.active,'second room started a concurrent fly'
+delays={RoomScene(root/'assets/room-scene.csv',[0],seed).fly.next_visit for seed in range(12)}
+assert len(delays)>8 and min(delays)>=4500,'fly visits used a fixed or frequent interval'
+print('PASS: directional head turns, independent gaze, random fly visits, one hunter and undisturbed sleep')
+
+from unittest.mock import Mock
+meeting=RoomScene(root/'assets/room-scene.csv',[0,1],30)
+meeting.social_random=Mock();meeting.social_random.randrange.side_effect=lambda low,high:low;meeting.social_random.random.return_value=0
+for cat,x in zip(meeting.cats,(0.36,0.53)):cat.x=x;cat.y=0.83;cat.until=10000
+meeting.step()
+assert meeting.greetings==1 and meeting.greeting_until>meeting.clock
+assert meeting.cats[0].gaze.direction==2 and meeting.cats[1].gaze.direction==1,'greeting did not face the other pet'
+positions=[(c.x,c.y) for c in meeting.cats]
+for _ in range(10):meeting.step()
+assert positions==[(c.x,c.y) for c in meeting.cats],'brief greeting moved the cats'
+meeting.was_near=False;meeting.step();assert meeting.greetings==1,'greeting ignored its cooldown'
+meeting.greeting_until=meeting.next_greeting=0;meeting.was_near=False
+meeting.cats[1].rest_row=13
+meeting.step();assert meeting.greetings==1 and meeting.cats[1].row==13,'greeting interrupted sleep'
+print('PASS: brief contact greetings, eye direction, cooldown and protected sleep')
