@@ -641,7 +641,7 @@ class Companions:
         if self.selected!=2 or self.pair==1 or any(not p.isVisible() or p.dragging for p in self.pets):return
         if not self.pets[0].body_bounds().intersects(self.pets[1].body_bounds()):return
         moving=0 if self.pets[1].behavior.state==3 and self.pets[0].behavior.state!=3 else 1
-        for _ in range(2):
+        for attempt in range(2):
             pet,other=self.pets[moving],self.pets[1-moving];a,b=pet.body_bounds(),other.body_bounds()
             area=(QApplication.screenAt(QPoint(round(pet.xpos),round(pet.ypos))) or QApplication.primaryScreen()).availableGeometry()
             centers=a.center().x()-b.center().x()
