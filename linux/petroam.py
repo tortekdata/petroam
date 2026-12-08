@@ -524,7 +524,8 @@ class Companions:
             for window in self.saver_windows:window.advance()
             return
         if dragging:self.drag_visible_until=self.tick+250
-        visible = not self.paused and (self.always or self.play or self.saver_preview or shift or self.tick<self.drag_visible_until or idle)
+        keep_visible_for_drag=shift and any(p.isVisible() for p in self.pets)
+        visible = not self.paused and (self.always or self.play or self.saver_preview or keep_visible_for_drag or self.tick<self.drag_visible_until or idle)
         index=(self.tick//100)%2 if self.selected==2 else self.selected
         if self.shown_icon!=(self.selected,index):
             self.tray.setIcon(self.icons[index])
@@ -662,7 +663,7 @@ class Companions:
 
 
 def main():
-    app=QApplication(sys.argv);app.setApplicationName('PetRoam');app.setApplicationVersion('0.1.8');app.setQuitOnLastWindowClosed(False)
+    app=QApplication(sys.argv);app.setApplicationName('PetRoam');app.setApplicationVersion('0.1.9');app.setQuitOnLastWindowClosed(False)
     smoke='--smoke-test' in sys.argv
     lock=QLockFile(str(Path(os.environ.get('XDG_RUNTIME_DIR','/tmp'))/('nero-balder-'+str(os.getuid())+'.lock')))
     if not lock.tryLock(0):
@@ -673,6 +674,18 @@ def main():
         blocked=subprocess.run([sys.executable,str(Path(__file__).resolve()),'--smoke-test'],capture_output=True,text=True,timeout=10)
         assert blocked.returncode==2 and 'instance lock' in blocked.stderr,'occupied lock produced a false test pass'
         cats.always=True;cats.selected=2
+        from unittest.mock import patch
+        actual_idle=cats.x11.idle
+        try:
+            cats.always=False;cats.x11.idle=lambda:0
+            for pet in cats.pets:pet.hide()
+            with patch.object(QApplication,'queryKeyboardModifiers',return_value=Qt.ShiftModifier):
+                cats.step();assert all(not p.isVisible() for p in cats.pets),'Shift revealed hidden cats'
+                cats.always=True;cats.step();cats.always=False
+                cats.step();assert all(p.isVisible() for p in cats.pets),'Shift hid visible pets before dragging'
+            with patch.object(QApplication,'queryKeyboardModifiers',return_value=Qt.NoModifier):
+                cats.step();assert all(not p.isVisible() for p in cats.pets),'pets stayed visible after Shift was released'
+        finally:cats.always=True;cats.x11.idle=actual_idle
         def desktop_snapshot():
             return (cats.size,tuple((p.xpos,p.ypos,p.width(),p.height(),p.depth,p.target_depth,p.manual_floor,p.behavior.clock) for p in cats.pets))
         for mode in range(4):

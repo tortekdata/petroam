@@ -13,8 +13,8 @@ using System.Reflection;
 [assembly: AssemblyTitle("PetRoam")]
 [assembly: AssemblyProduct("PetRoam")]
 [assembly: AssemblyDescription("Desktop companions with Nero and Balder")]
-[assembly: AssemblyVersion("0.1.8.0")]
-[assembly: AssemblyFileVersion("0.1.8.0")]
+[assembly: AssemblyVersion("0.1.9.0")]
+[assembly: AssemblyFileVersion("0.1.9.0")]
 
 // Each cat owns its decisions, animation clock and movement profile.
 class CatBehavior {
@@ -236,7 +236,8 @@ class Cats:ApplicationContext {
   UpdateScreensaver(SaverActive(idleMs,inputAvailable,input.time,dragging));
   if(saverWindows.Count>0){pair=0;groomScene.Hide();foreach(PetWindow pet in cats)pet.Hide();foreach(SaverWindow window in saverWindows)window.Advance();return;}
   if(dragging)dragVisibleUntil=tick+250;
-  bool showPets=always||play||idle||saverPreview||shift||tick<dragVisibleUntil;
+  bool keepVisibleForDrag=shift&&Array.Exists(cats,delegate(PetWindow cat){return cat.Visible;});
+  bool showPets=always||play||idle||saverPreview||keepVisibleForDrag||tick<dragVisibleUntil;
   bool bothActive=!paused&&!play&&!dragging&&selected==2&&(always||idle||saverPreview);
   if(bothActive&&!bothWereActive)pairNext=tick+random.Next(1500,3000);bothWereActive=bothActive;
   if(pair!=0&&(tick>=pairUntil||!bothActive)){pair=0;pairNext=tick+random.Next(1500,4500);}
