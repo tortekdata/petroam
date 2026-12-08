@@ -35,6 +35,23 @@ seen=set()
 for _ in range(900):
     grooming.advance();seen.add(grooming.groom_row())
 assert {0,7,14,15}<=seen,('missing grooming phase or pause',seen)
+for seed in range(12):
+    wash=CatBehavior(seed);wash.clock=2000
+    assert wash.groom_row()==7,'new grooming session skipped licking the paw'
+    previous=7
+    for _ in range(900):
+        wash.advance();row=wash.groom_row()
+        if row and row!=previous:
+            if row==14:assert previous==7,'head wash did not follow paw licking'
+            previous=row
+    wash.clock+=100
+    assert wash.groom_row()==7,'resumed grooming skipped licking the paw'
 assert all(grooming.duration(2)>=450 for _ in range(20)),'grooming sessions too short'
+walker=CatBehavior(42);walker.next_walk_pause=10
+for _ in range(100):
+    walker.advance()
+    if walker.walk_pauses():
+        break
+assert walker.walk_pause_until-walker.clock>=7,'missing natural walk pauses'
 print('PASS: independent activity/animation/speeds, uninterrupted naps, walk-to-sit-to-rest transitions')
 print('PASS: extended face/paw/head/body grooming with short pauses')

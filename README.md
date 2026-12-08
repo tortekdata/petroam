@@ -8,10 +8,10 @@ Free, open-source desktop companions for Windows, Debian-based Linux and Arch Li
 
 Get a ready-made package from **[Releases](https://github.com/tortekdata/petroam/releases)**. Earlier versions were released under the cats' names. This is a preview release.
 
-* **Windows installer:** download `PetRoam-0.1.7-Setup.exe` and run the installation wizard. Installs for your user, includes Start menu shortcut and an uninstaller. Optional desktop shortcut. No administrator rights or automatic startup required. The installer upgrades earlier desktop-cat installations.
+* **Windows installer:** download `PetRoam-0.1.8-Setup.exe` and run the installation wizard. Installs for your user, includes Start menu shortcut and an uninstaller. Optional desktop shortcut. No administrator rights or automatic startup required. The installer upgrades earlier desktop-cat installations.
 * **Windows portable:** extract `PetRoam-Windows-portable.zip` and start `PetRoam.exe`. Keep `assets` beside it. Uses the .NET Framework included in Windows 10/11. The preview installer is not code-signed.
-* **Debian / Ubuntu / Mint:** download `petroam_0.1.7_all.deb`, open it with your software installer, or run `sudo apt install ./petroam_0.1.7_all.deb`. APT installs Python/Qt dependencies and replaces the old `nero-og-balder` package automatically. Launch **PetRoam** from the application menu. Remove with `sudo apt remove petroam`.
-* **Arch Linux:** download `petroam-0.1.7-1-any.pkg.tar.zst` and install with `sudo pacman -U ./petroam-0.1.7-1-any.pkg.tar.zst`. Pacman resolves the runtime dependencies. Launch **PetRoam** from the application menu or run `petroam`. Remove with `sudo pacman -R petroam`. This is a downloadable package, not an AUR or official-repository listing.
+* **Debian / Ubuntu / Mint:** download `petroam_0.1.8_all.deb`, open it with your software installer, or run `sudo apt install ./petroam_0.1.8_all.deb`. APT installs Python/Qt dependencies and replaces the old `nero-og-balder` package automatically. Launch **PetRoam** from the application menu. Remove with `sudo apt remove petroam`.
+* **Arch Linux:** download `petroam-0.1.8-1-any.pkg.tar.zst` and install with `sudo pacman -U ./petroam-0.1.8-1-any.pkg.tar.zst`. Pacman resolves the runtime dependencies. Launch **PetRoam** from the application menu or run `petroam`. Remove with `sudo pacman -R petroam`. This is a downloadable package, not an AUR or official-repository listing.
 
 ## Controls
 
@@ -27,9 +27,9 @@ Each cat has its own tray portrait. With both selected, the portraits alternate 
 
 You can rename each pet independently in the **pet-names submenu** of the tray menu. Names are saved and shown in menu choices, labels and the tray tooltip. Blank names keep the previous value; names are limited to 24 characters. Long labels are abbreviated to fit. Renaming changes display names only, so the pets keep their artwork and behavior identities. Earlier settings without names still use Nero and Balder. Names are applied only after the settings file has been saved successfully.
 
-Cats have separate activity schedules, animation clocks, speeds and play reactions. Shared activities are brief, occasional encounters; sleeping cats are left alone. They ease their speed and settle through a seated pose before lying down. Corresponding 2D poses have equal visible body height, with preserved proportions; only adaptive mode changes size with depth.
+Cats have separate activity schedules, animation clocks, speeds and play reactions. Shared activities are brief, occasional encounters; sleeping cats are left alone. They ease their speed, pause naturally during walks, and settle through a seated pose before lying down. Corresponding 2D poses have equal visible body height, with preserved proportions; only adaptive mode changes size with depth.
 
-Self-grooming sessions last longer and rotate between paw/face cleaning, rubbing the head and ears with a paw, and licking the flank and belly. Short pauses break up the routine. Each cat follows its own grooming rhythm.
+Self-grooming starts with licking the paw before rubbing the head and ears. The paw is licked again before the next face wash, then the cat may lick its flank and belly. Short pauses break up the routine. Each cat follows its own grooming rhythm.
 
 ### Linux desktop support
 
@@ -41,8 +41,8 @@ Linux draws a red laser dot alongside the pointer; Windows temporarily replaces 
 
 * Windows: C# / Windows Forms, in `PetRoam.cs`. Run `./build.ps1` from PowerShell; uses the compiler included with .NET Framework. `PetRoam.exe --self-test` writes `test-result.txt` and exits.
 * Windows installer: [Inno Setup](https://jrsoftware.org/isinfo.php); compile `packaging/windows.iss` after building the app.
-* Linux: `sudo apt install python3-pyqt5 libx11-6 libxss1`; run `python3 linux/petroam.py`. Build `.deb` with `python3 packaging/build_deb.py 0.1.7`. Test in an X11 session with `--smoke-test`.
-* Arch: run `python3 packaging/build_arch.py` to prepare `dist/arch-build/PKGBUILD` and a checksummed local source archive, then run `makepkg -si` in that directory on Arch as a regular user. The release also includes `petroam-0.1.7-1.src.tar.gz` with the recipe and complete sources. Extract it and run `makepkg -si` to rebuild. No private source images are included.
+* Linux: `sudo apt install python3-pyqt5 libx11-6 libxss1`; run `python3 linux/petroam.py`. Build `.deb` with `python3 packaging/build_deb.py 0.1.8`. Test in an X11 session with `--smoke-test`.
+* Arch: run `python3 packaging/build_arch.py` to prepare `dist/arch-build/PKGBUILD` and a checksummed local source archive, then run `makepkg -si` in that directory on Arch as a regular user. The release also includes `petroam-0.1.8-1.src.tar.gz` with the recipe and complete sources. Extract it and run `makepkg -si` to rebuild. No private source images are included.
 * GitHub Actions builds Windows, Debian and native Arch packages and runs rendering/behavior smoke tests. Tags named `v*` publish packages and SHA-256 checksums after all platform jobs pass. Arch builds use `makepkg` as an unprivileged user, then test installation, startup and removal with pacman inside an Arch container.
 
 The individual PNGs are sprite atlases with 192×208 cells, 8 columns and 16 rows. Rows 0–10 contain the original actions; rows 11–13 add loaf, reclining and curled sleeping; rows 14–15 add head/ear washing and body licking. `size.csv` measures the occupied bounds of each animation row, so both renderers can match the cats' body heights without stretching them. Re-run `measure-size.ps1` after changing an atlas, and run the artwork checks. `grooming.png` has 384×208 cells with eight shared poses where the cats lick each other's heads. Generated artwork uses photo references; original private photos/videos are not included. The bundled generation brief is in `balder-artwork.txt`.
@@ -73,3 +73,5 @@ validated version-tag pushes. Anders is the on-demand independent AI reviewer;
 the owner requests reviews and decides merges. Automatic future monitoring is
 not configured. New species and substantial features should be discussed in an
 issue first.
+
+Resting places are reserved by occupied body space as well as destination. A cat returning from toy play selects a free floor location. Ordinary desktop movement avoids entering another cat and gently separates accidental overlaps; shared head grooming is an intentional close encounter. Sofa anchors are on the cushion tops, and tree anchors match platform tops. Screensaver perspective is automatic and does not alter the saved desktop size/2D/3D setting, depth or positions.

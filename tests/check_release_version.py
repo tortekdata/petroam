@@ -20,3 +20,6 @@ with tempfile.TemporaryDirectory() as directory:
     assert good.returncode==0,good.stderr
     assert output.read_text()=='sentinel\napp_version='+version+'\n'
 print('PASS: wrong tags rejected without output side effects; correct tag accepted')
+assert (root/'README.txt').is_file(),'English package README.txt is missing'
+assert not (root/'LES-MEG.txt').exists(),'Norwegian package file LES-MEG.txt remains'
+assert 'Type: files; Name: "{app}\\LES-MEG.txt"' in (root/'packaging/windows.iss').read_text(),'Installer does not remove a legacy LES-MEG.txt'

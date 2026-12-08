@@ -1,5 +1,5 @@
 #ifndef AppVersion
-  #define AppVersion "0.1.7"
+  #define AppVersion "0.1.8"
 #endif
 [Setup]
 AppId={{56EBC9E1-C32B-4B4D-9DDE-760AC2AF2585}
@@ -30,12 +30,13 @@ Source: "..\PetRoam.exe"; DestDir: "{app}"; Flags: ignoreversion
 Source: "..\assets\*.png"; DestDir: "{app}\assets"; Flags: ignoreversion
 Source: "..\assets\*.csv"; DestDir: "{app}\assets"; Flags: ignoreversion
 Source: "..\LICENSE"; DestDir: "{app}"; Flags: ignoreversion
-Source: "..\LES-MEG.txt"; DestDir: "{app}"; Flags: ignoreversion
+Source: "..\README.txt"; DestDir: "{app}"; Flags: ignoreversion
 [Icons]
 Name: "{group}\PetRoam"; Filename: "{app}\PetRoam.exe"
 Name: "{autodesktop}\PetRoam"; Filename: "{app}\PetRoam.exe"; Tasks: desktopicon
 [InstallDelete]
 Type: files; Name: "{app}\NeroDesktop.exe"
+Type: files; Name: "{app}\LES-MEG.txt"
 Type: files; Name: "{userprograms}\Nero og Balder\Nero og Balder.lnk"
 Type: files; Name: "{userdesktop}\Nero og Balder.lnk"
 [Run]

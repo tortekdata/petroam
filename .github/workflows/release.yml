@@ -43,7 +43,7 @@ jobs:
         shell: pwsh
         run: |
           New-Item -ItemType Directory -Force dist | Out-Null
-          Compress-Archive -Path PetRoam.exe,assets,LICENSE,LES-MEG.txt -DestinationPath dist/PetRoam-Windows-portable.zip
+          Compress-Archive -Path PetRoam.exe,assets,LICENSE,README.txt -DestinationPath dist/PetRoam-Windows-portable.zip
       - name: Build Windows installer
         shell: pwsh
         run: |

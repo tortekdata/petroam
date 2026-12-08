@@ -51,7 +51,9 @@ class CatBehavior:
         self.motion_speed=0.0
         self.next_react=0;self.play_target=(0,0)
         self.pause_until=0;self.next_pause=self.random.randrange(125,350)
+        self.walk_pause_until=0;self.next_walk_pause=self.random.randrange(220,520)
         self.groom_phase=self.random.randrange(3);self.next_groom_phase=self.random.randrange(80,180);self.groom_pause_until=0
+        self.last_groom_clock=-100
 
     def duration(self,state):
         low,high={2:(450,1100),3:(1000,3000),4:(500,1500),5:(400,1200),1:(80,260)}.get(state,(150,450))
@@ -79,12 +81,21 @@ class CatBehavior:
             self.next_pause=self.clock+self.random.randrange(150,450)
         return self.clock<self.pause_until
 
+    def walk_pauses(self):
+        if self.clock>=self.next_walk_pause:
+            self.walk_pause_until=self.clock+self.random.randrange(8,22)
+            self.next_walk_pause=self.clock+self.random.randrange(220,520)
+        return self.clock<self.walk_pause_until
+
     def groom_row(self):
+        if self.last_groom_clock<0 or self.clock-self.last_groom_clock>1:
+            self.groom_phase=0;self.groom_pause_until=self.clock;self.next_groom_phase=self.clock+self.random.randrange(40,70)
+        self.last_groom_clock=self.clock
         if self.clock>=self.next_groom_phase:
-            self.groom_phase=(self.groom_phase+1)%3
-            self.groom_pause_until=self.clock+self.random.randrange(8,24)
-            self.next_groom_phase=self.clock+self.random.randrange(80,180)
-        return 0 if self.clock<self.groom_pause_until else (7,14,15)[self.groom_phase]
+            self.groom_phase=(self.groom_phase+1)%5
+            self.groom_pause_until=self.clock+self.random.randrange(8,16)
+            self.next_groom_phase=self.clock+self.random.randrange(60,100)
+        return 0 if self.clock<self.groom_pause_until else (7,14,7,14,15)[self.groom_phase]
 
 
 class X11:
@@ -176,29 +187,31 @@ class Saver(QWidget):
         if self.cached_room is None or self.cached_room.size()!=size:self.cached_room=self.room.scaled(size,Qt.KeepAspectRatio,Qt.SmoothTransformation)
         painter.drawPixmap(fitted,self.cached_room,QRectF(self.cached_room.rect()))
         painter.setRenderHint(QPainter.Antialiasing)
-        for cat in sorted(self.scene.cats,key=lambda c:c.y):
-            width=cat.width*fitted.width();x=fitted.left()+cat.x*fitted.width();y=fitted.top()+cat.y*fitted.height()
-            painter.setPen(Qt.NoPen);painter.setBrush(QColor(45,30,20,15 if cat.jump else 35))
-            painter.drawEllipse(QRectF(x-width*0.3,y-width*0.025,width*0.6,width*0.05))
-            dest=QRectF(x-width/2,y-width*196/192,width,width*208/192)
-            if cat.fade<1:
-                painter.setOpacity(1-cat.fade);self.models[cat.identity].draw_pose(painter,cat.previous_row,cat.previous_frame,dest)
-            painter.setOpacity(cat.fade);self.models[cat.identity].draw_pose(painter,cat.row,cat.frame,dest);painter.setOpacity(1)
-        for i,toy in enumerate(self.scene.toys):
-            x=fitted.left()+toy.x*fitted.width();y=fitted.top()+toy.y*fitted.height();r=fitted.width()*0.0075
-            painter.setPen(Qt.NoPen);painter.setBrush(QColor(40,25,15,45));painter.drawEllipse(QRectF(x-r,y-r*0.15,r*2,r*0.5))
-            painter.save();painter.translate(x,y-r*0.55);painter.rotate(toy.angle*57.3)
-            if i==0:
-                painter.setBrush(QColor(145,186,112));painter.drawEllipse(QRectF(-r,-r,r*2,r*2))
-                painter.setPen(QPen(QColor(85,126,63),max(1,r*0.1)));painter.drawArc(QRectF(-r*0.65,-r,r*1.1,r*2),60*16,260*16)
-                painter.setPen(Qt.NoPen);painter.setBrush(QColor('honeydew'));painter.drawEllipse(QRectF(-r*0.45,-r*0.55,r*0.4,r*0.3))
+        for kind,item in self.scene.depth_order():
+            if kind=='cat':
+                cat=item;width=cat.width*fitted.width();x=fitted.left()+cat.x*fitted.width();y=fitted.top()+cat.y*fitted.height()
+                painter.setPen(Qt.NoPen);painter.setBrush(QColor(45,30,20,15 if cat.jump else 35))
+                painter.drawEllipse(QRectF(x-width*0.3,y-width*0.025,width*0.6,width*0.05))
+                dest=QRectF(x-width/2,y-width*196/192,width,width*208/192)
+                if cat.fade<1:
+                    painter.setOpacity(1-cat.fade);self.models[cat.identity].draw_pose(painter,cat.previous_row,cat.previous_frame,dest)
+                painter.setOpacity(cat.fade);self.models[cat.identity].draw_pose(painter,cat.row,cat.frame,dest);painter.setOpacity(1)
             else:
-                path=QPainterPath();path.moveTo(-r,0);path.cubicTo(-r*2,r,-r*2,-r,-r*2.8,0)
-                painter.setPen(QPen(QColor('lightcoral'),max(1,r*0.15)));painter.drawPath(path);painter.setPen(Qt.NoPen)
-                painter.setBrush(QColor('gray'));painter.drawEllipse(QRectF(-r*1.2,-r*0.65,r*2.4,r*1.3))
-                painter.setBrush(QColor('lightpink'));painter.drawEllipse(QRectF(r*0.2,-r,r*0.6,r*0.8))
-                painter.setBrush(QColor('black'));painter.drawEllipse(QRectF(r*0.8,-r*0.2,r*0.15,r*0.15))
-            painter.restore()
+                toy=item;i=self.scene.toys.index(toy)
+                x=fitted.left()+toy.x*fitted.width();y=fitted.top()+toy.y*fitted.height();r=fitted.width()*0.0075
+                painter.setPen(Qt.NoPen);painter.setBrush(QColor(40,25,15,45));painter.drawEllipse(QRectF(x-r,y-r*0.15,r*2,r*0.5))
+                painter.save();painter.translate(x,y-r*0.55);painter.rotate(toy.angle*57.3)
+                if i==0:
+                    painter.setBrush(QColor(145,186,112));painter.drawEllipse(QRectF(-r,-r,r*2,r*2))
+                    painter.setPen(QPen(QColor(85,126,63),max(1,r*0.1)));painter.drawArc(QRectF(-r*0.65,-r,r*1.1,r*2),60*16,260*16)
+                    painter.setPen(Qt.NoPen);painter.setBrush(QColor('honeydew'));painter.drawEllipse(QRectF(-r*0.45,-r*0.55,r*0.4,r*0.3))
+                else:
+                    path=QPainterPath();path.moveTo(-r,0);path.cubicTo(-r*2,r,-r*2,-r,-r*2.8,0)
+                    painter.setPen(QPen(QColor('lightcoral'),max(1,r*0.15)));painter.drawPath(path);painter.setPen(Qt.NoPen)
+                    painter.setBrush(QColor('gray'));painter.drawEllipse(QRectF(-r*1.2,-r*0.65,r*2.4,r*1.3))
+                    painter.setBrush(QColor('lightpink'));painter.drawEllipse(QRectF(r*0.2,-r,r*0.6,r*0.8))
+                    painter.setBrush(QColor('black'));painter.drawEllipse(QRectF(r*0.8,-r*0.2,r*0.15,r*0.15))
+                painter.restore()
 
     def advance(self):self.scene.step();self.update()
 
@@ -227,6 +240,10 @@ class Pet(QWidget):
 
     def resize_pet(self, width):
         self.resize(width, round(width * 208 / 192) + 18)
+
+    def body_bounds(self):
+        x,y,w,h=self.body_rects[self.row]
+        return QRectF(self.xpos+x*self.width()/192,self.ypos+y*(self.height()-18)/208,w*self.width()/192,h*(self.height()-18)/208)
 
     def allow_drag(self,allow):
         if self.interactive==allow:return
@@ -338,9 +355,11 @@ class Companions:
         metrics=[[int(value) for value in line.split(',')] for line in (ASSETS/'size.csv').read_text().splitlines()]
         for i,pet in enumerate(self.pets):
             pet.pose_rects={}
+            pet.body_rects={}
             for values in metrics:
                 row=values[0];x,y,w,h=values[1+i*4:5+i*4];scale=values[9]/h
                 pet.pose_rects[row]=(96-(x+w/2)*scale,196-(y+h)*scale,192*scale,208*scale)
+                pet.body_rects[row]=(96-w*scale/2,196-values[9],w*scale,values[9])
         for pet in self.pets:
             if pet.atlas.isNull() or pet.atlas.width()!=1536 or pet.atlas.height()!=3328:
                 raise RuntimeError('Missing or invalid cat atlas: '+pet.name)
@@ -533,6 +552,7 @@ class Companions:
             pet.setVisible(enabled and not (self.pair==1 and self.groom.isVisible()))
             if not enabled: continue
             if pet.dragging:continue
+            old_x,old_y=pet.xpos,pet.ypos
             behavior=pet.behavior;behavior.advance()
             screen=QApplication.screenAt(point if self.play else QPoint(round(pet.xpos),round(pet.ypos))) or QApplication.primaryScreen()
             area=screen.availableGeometry()
@@ -585,8 +605,15 @@ class Companions:
                     if 0<=elapsed<6:pet.frame=(1,2,3,3,4,5)[elapsed]
             pet.xpos=max(area.left(),min(area.right()-pet.width(),pet.xpos))
             pet.ypos=max(area.top(),min(area.bottom()-pet.height(),pet.ypos))
+            if self.selected==2 and self.pair!=1:
+                other=self.pets[1-i]
+                if other.isVisible() and pet.body_bounds().intersects(other.body_bounds()):
+                    next_x,next_y=pet.xpos,pet.ypos;pet.xpos,pet.ypos=old_x,old_y
+                    if pet.body_bounds().intersects(other.body_bounds()):pet.xpos,pet.ypos=next_x,next_y
+                    else:pet.row=pet.frame=0;pet.behavior.motion_speed=0
             pet.move(round(pet.xpos),round(pet.ypos));pet.update()
             pet.trail.append((pet.xpos,pet.ypos));pet.trail=pet.trail[-32:]
+        self.separate_pets()
         left,right=self.pets
         together=visible and not self.play and self.selected==2 and self.pair==1 and abs(abs(right.xpos-left.xpos)-left.width()*0.65)<22 and abs(right.ypos-left.ypos)<24
         self.groom.setVisible(together)
@@ -599,12 +626,32 @@ class Companions:
     def move_toward(self, pet, tx, ty, speed):
         dx,dy=tx-pet.xpos,ty-pet.ypos;dist=math.hypot(dx,dy)
         behavior=pet.behavior
+        if behavior.walk_pauses():
+            behavior.motion_speed*=0.55
+            pet.row=0;pet.frame=0
+            return
         desired=speed*min(1,dist/65)
         behavior.motion_speed+=(desired-behavior.motion_speed)*0.20
         if dist>3:
             step=min(max(0.12,behavior.motion_speed),dist);pet.xpos+=dx/dist*step;pet.ypos+=dy/dist*step
             pet.row=1 if dx>=0 else 2;pet.frame=behavior.frame(3,8)
         else:behavior.motion_speed*=0.6;pet.row=0;pet.frame=0
+
+    def separate_pets(self):
+        if self.selected!=2 or self.pair==1 or any(not p.isVisible() or p.dragging for p in self.pets):return
+        if not self.pets[0].body_bounds().intersects(self.pets[1].body_bounds()):return
+        moving=0 if self.pets[1].behavior.state==3 and self.pets[0].behavior.state!=3 else 1
+        for _ in range(2):
+            pet,other=self.pets[moving],self.pets[1-moving];a,b=pet.body_bounds(),other.body_bounds()
+            area=(QApplication.screenAt(QPoint(round(pet.xpos),round(pet.ypos))) or QApplication.primaryScreen()).availableGeometry()
+            centers=a.center().x()-b.center().x()
+            direction=(-1 if moving==0 else 1) if abs(centers)<0.01 else (1 if centers>0 else -1)
+            if attempt==1:direction=-direction
+            gap=b.right()-a.left()+8 if direction>0 else a.right()-b.left()+8
+            next_x=max(area.left(),min(area.right()-pet.width(),pet.xpos+direction*min(4,gap)))
+            if abs(next_x-pet.xpos)>0.01:
+                pet.xpos=next_x;pet.move(round(pet.xpos),round(pet.ypos));pet.update();return
+
 
     def close(self):
         self.update_screensaver(False)
@@ -615,7 +662,7 @@ class Companions:
 
 
 def main():
-    app=QApplication(sys.argv);app.setApplicationName('PetRoam');app.setApplicationVersion('0.1.7');app.setQuitOnLastWindowClosed(False)
+    app=QApplication(sys.argv);app.setApplicationName('PetRoam');app.setApplicationVersion('0.1.8');app.setQuitOnLastWindowClosed(False)
     smoke='--smoke-test' in sys.argv
     lock=QLockFile(str(Path(os.environ.get('XDG_RUNTIME_DIR','/tmp'))/('nero-balder-'+str(os.getuid())+'.lock')))
     if not lock.tryLock(0):
@@ -626,6 +673,16 @@ def main():
         blocked=subprocess.run([sys.executable,str(Path(__file__).resolve()),'--smoke-test'],capture_output=True,text=True,timeout=10)
         assert blocked.returncode==2 and 'instance lock' in blocked.stderr,'occupied lock produced a false test pass'
         cats.always=True;cats.selected=2
+        def desktop_snapshot():
+            return (cats.size,tuple((p.xpos,p.ypos,p.width(),p.height(),p.depth,p.target_depth,p.manual_floor,p.behavior.clock) for p in cats.pets))
+        for mode in range(4):
+            cats.size=mode;cats.step();before=desktop_snapshot()
+            cats.update_screensaver(True)
+            for _ in range(100):
+                for window in cats.saver_windows:window.advance()
+            cats.update_screensaver(False)
+            assert desktop_snapshot()==before,'screensaver changed desktop 2D/3D settings or position'
+        cats.size=1
         cats.update_screensaver(True)
         assert len(cats.saver_windows)==len(QApplication.screens()) and all(w.isVisible() for w in cats.saver_windows)
         assert all(not w.grab().isNull() for w in cats.saver_windows)
@@ -686,6 +743,13 @@ def main():
             for frame in range(4):
                 cats.groom.row=row;cats.groom.frame=frame;assert not cats.groom.grab().isNull()
         cats.pause(True);cats.step();assert all(not p.isVisible() for p in cats.pets)
+        cats.pair=0;area=QApplication.primaryScreen().availableGeometry()
+        for pet in cats.pets:
+            pet.show();pet.row=13;pet.xpos=area.right()-pet.width();pet.ypos=area.bottom()-pet.height();pet.behavior.state=0
+        cats.pets[0].behavior.state=3;sleeping_x=cats.pets[0].xpos
+        for _ in range(150):cats.separate_pets()
+        assert not cats.pets[0].body_bounds().intersects(cats.pets[1].body_bounds()),'resting desktop cats overlap'
+        assert cats.pets[0].xpos==sleeping_x,'spacing moved the sleeping cat'
         cats.close()
         with tempfile.TemporaryDirectory() as directory:
             config=Path(directory)/'settings.json'

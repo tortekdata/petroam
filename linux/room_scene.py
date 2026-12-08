@@ -27,6 +27,8 @@ class Resident:
         self.row=self.frame=self.clock=0;self.route=[];self.phase='rest';self.until=self.random.randrange(30,120)
         self.rest_row=11;self.jump=None;self.toy=-1;self.visited={node.kind};self.landings=0
         self.next_hit=0;self.previous_row=0;self.previous_frame=0;self.fade=1.0
+        self.gait_clock=0;self.next_walk_pause=self.random.randrange(180,500);self.walk_pause_until=0
+        self.walk_pauses=0
 
 
 class RoomScene:
@@ -51,22 +53,52 @@ class RoomScene:
     def plan(self,cat,goal,toy=-1):
         cat.goal=goal;cat.route=self.path(cat.node,goal);cat.toy=toy;cat.jump=None;cat.phase='travel'
 
+    def available(self,cat,node):
+        # Also reserve occupied surfaces, including the return from toy play.
+        for other in self.cats:
+            if other is cat:continue
+            if other.goal==node.id:return False
+            if abs(node.x-other.x)<(node.width+other.width)*0.48 and abs(node.y-other.y)<0.16:return False
+        return True
+
+    def return_from_toy(self,cat):
+        floor=[n for n in self.nodes if n.kind=='floor']
+        cat.node=min(floor,key=lambda n:math.hypot(n.x-cat.x,n.y-cat.y)).id
+        free=[n for n in floor if self.available(cat,n)]
+        if not free:cat.until=cat.clock+25;return
+        goal=min(free,key=lambda n:math.hypot(n.x-cat.x,n.y-cat.y)).id
+        self.plan(cat,goal)
+        if math.hypot(cat.x-self.nodes[cat.node].x,cat.y-self.nodes[cat.node].y)>0.005:cat.route.insert(0,cat.node)
+
     def choose(self,cat):
         # Each pet chooses independently; reserve furniture and toys for one pet.
-        occupied={c.goal for c in self.cats if c is not cat}
-        choices=[n.id for n in self.nodes if n.id not in occupied]
+        choices=[n.id for n in self.nodes if self.available(cat,n)]
         if cat.random.random()<0.38:
             available=[i for i in range(len(self.toys)) if not any(c is not cat and c.toy==i for c in self.cats)]
             if available:
                 toy=cat.random.choice(available);self.plan(cat,1 if self.toys[toy].x<0.6 else 2,toy);return
-        self.plan(cat,cat.random.choice(choices))
+        if choices:self.plan(cat,cat.random.choice(choices))
+        else:cat.until=cat.clock+25
+
+    def depth_order(self):
+        items=[('cat',cat) for cat in self.cats]
+        items.extend(('toy',toy) for toy in self.toys)
+        return sorted(items,key=lambda item:item[1].y)
 
     @staticmethod
     def move(cat,x,y,speed):
+        if cat.clock>=cat.next_walk_pause:
+            cat.walk_pause_until=cat.clock+cat.random.randrange(8,22)
+            cat.next_walk_pause=cat.clock+cat.random.randrange(180,500)
+        if cat.clock<cat.walk_pause_until:
+            cat.row=0;cat.frame=0;cat.walk_pauses+=1
+            return False
         dx=x-cat.x;dy=y-cat.y;distance=math.hypot(dx,dy)
         if distance<=speed:cat.x=x;cat.y=y;return True
-        cat.x+=dx/distance*speed;cat.y+=dy/distance*speed
-        cat.row=1 if dx>=0 else 2;cat.frame=(cat.clock//3)%8
+        cat.gait_clock+=1
+        gait=0.90+0.12*math.sin(cat.gait_clock*0.31)
+        cat.x+=dx/distance*speed*gait;cat.y+=dy/distance*speed*gait
+        cat.row=1 if dx>=0 else 2;cat.frame=(cat.gait_clock//3)%8
         return False
 
     def step(self):
@@ -79,6 +111,8 @@ class RoomScene:
                 if cat.clock>=cat.until:self.choose(cat)
             elif cat.phase=='travel':
                 if not cat.route:
+                    if cat.toy<0 and not self.available(cat,self.nodes[cat.node]):
+                        self.choose(cat);continue
                     cat.phase='toy' if cat.toy>=0 else 'rest';cat.rest_row=cat.random.choice((11,12,13))
                     cat.until=cat.clock+cat.random.randrange(220,650) if cat.toy>=0 else cat.clock+cat.random.randrange(350,1400)
                     cat.visited.add(self.nodes[cat.node].kind)
@@ -110,8 +144,7 @@ class RoomScene:
                         cat.next_hit=cat.clock+cat.random.randrange(25,60)
                 if cat.clock>=cat.until:
                     # Return through a floor landmark before using furniture routes.
-                    cat.toy=-1;cat.node=1 if cat.x<0.6 else 2;self.plan(cat,cat.node)
-                    cat.route=[cat.node]
+                    self.return_from_toy(cat)
             if cat.row!=old_row:
                 cat.previous_row=old_row;cat.previous_frame=old_frame;cat.fade=0
             cat.fade=min(1,cat.fade+0.10)
